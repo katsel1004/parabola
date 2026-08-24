@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>포물선 운동과 역학적 에너지 보존</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Pretendard', 'Malgun Gothic', sans-serif; background-color: #f3f4f6; }
+        canvas { touch-action: none; }
+        .table-container { scrollbar-width: thin; }
+        table th, table td { white-space: nowrap; text-align: center; }
+        .sticky-col { position: sticky; left: 0; background-color: #f8fafc; z-index: 10; font-weight: bold; border-right: 2px solid #cbd5e1; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden">
+        <div class="bg-blue-600 text-white p-6">
+            <h1 class="text-2xl font-bold tracking-tight">탐구 활동: 포물선 운동과 역학적 에너지 보존</h1>
+            <p class="text-blue-100 mt-2">초기 조건을 설정하고 발사 버튼을 눌러 시간에 따른 에너지 변화를 분석해 보세요.</p>
+        </div>
+
+        <div class="p-6 grid grid-cols-1 lg:grid-cols-2 gap-8">
+            
+            <!-- 왼쪽: 시뮬레이션 및 컨트롤 -->
+            <div class="flex flex-col gap-6">
+                <!-- 컨트롤 패널 -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 shadow-sm">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">발사 속도 (m/s)</label>
+                            <input type="number" id="velocity" value="7" min="1" max="20" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">발사 각도 (°)</label>
+                            <input type="number" id="angle" value="60" min="10" max="89" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">공의 질량 (kg)</label>
+                            <input type="number" id="mass" value="0.2" min="0.1" max="5" step="0.1" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">공기 저항</label>
+                            <div class="flex items-center h-10 mt-1">
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="airResistance" class="sr-only peer">
+                                    <div class="w-11 h-6 bg-gray-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                                    <span class="ml-3 text-sm font-medium text-gray-700 whitespace-nowrap" id="airResistanceLabel">무시</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex gap-2">
+                        <button id="btnLaunch" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition-colors">발사 / 분석 시작</button>
+                        <button id="btnReset" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-3 px-4 rounded-lg transition-colors">초기화</button>
+                    </div>
+                </div>
+
+                <!-- 시뮬레이션 캔버스 -->
+                <div class="border-2 border-slate-300 rounded-xl overflow-hidden relative bg-white">
+                    <canvas id="simCanvas" class="w-full h-auto aspect-video"></canvas>
+                    <div id="simInfoBox" class="absolute top-2 left-2 text-xs font-mono text-gray-500 bg-white/80 px-2 py-1 rounded">
+                        g = 9.8 m/s² (공기 저항 무시)
+                    </div>
+                    <div id="simTime" class="absolute top-2 right-2 text-sm font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded border border-blue-200">
+                        t = 0.00 s
+                    </div>
+                </div>
+                
+                <!-- 결론 도출 박스 -->
+                <div class="bg-amber-50 p-4 rounded-xl border border-amber-200">
+                    <h3 class="font-bold text-amber-800 mb-2">💡 결론 도출</h3>
+                    <p id="conclusionText" class="text-sm text-amber-900">
+                        포물선 운동을 하는 물체가 위로 올라갈 때는 운동 에너지가 감소하고 위치 에너지가 증가합니다. 내려올 때는 반대로 위치 에너지가 감소하고 운동 에너지가 증가합니다. 
+                        <strong>하지만 두 에너지의 합인 역학적 에너지는 공기 저항이 없을 때 항상 일정하게 보존됨</strong>을 데이터와 그래프로 확인할 수 있습니다.
+                    </p>
+                </div>
+            </div>
+
+            <!-- 오른쪽: 표 및 그래프 -->
+            <div class="flex flex-col gap-6 overflow-hidden">
+                
+                <!-- 데이터 테이블 -->
+                <div class="border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+                    <div class="bg-slate-100 px-4 py-2 border-b border-slate-200 flex justify-between items-center">
+                        <h2 class="font-bold text-slate-700">측정 결과 (0.1초 간격)</h2>
+                    </div>
+                    <div class="overflow-x-auto table-container">
+                        <table class="w-full text-sm text-left text-gray-500" id="dataTable">
+                            <thead class="text-xs text-gray-700 uppercase bg-gray-50">
+                                <!-- JS로 채워짐 -->
+                            </thead>
+                            <tbody>
+                                <!-- JS로 채워짐 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 그래프 -->
+                <div class="border border-slate-200 rounded-xl shadow-sm p-4 bg-white flex-1 min-h-[300px]">
+                    <h2 class="font-bold text-slate-700 mb-4 text-center">시간에 따른 에너지 변화 그래프</h2>
+                    <div class="relative w-full h-64 md:h-80">
+                        <canvas id="energyChart"></canvas>
+                    </div>
+                </div>
+                
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 물리 상수 및 변수
+        const g = 9.8; 
+        let animationId;
+        let isAnimating = false;
+        let startTime;
+        let simData = []; // 0.1초 단위 저장 데이터
+        let fullTrajectory = []; // 그리기용 전체 궤적
+        
+        // 입력 값
+        let v0, theta, mass, v0x, v0y;
+        let hasAirResistance = false;
+        
+        // 캔버스 설정
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        let width, height, scale, offsetX, offsetY;
+
+        // 차트 객체
+        let energyChart = null;
+
+        // 요소 가져오기
+        const simTimeEl = document.getElementById('simTime');
+        const btnLaunch = document.getElementById('btnLaunch');
+        const btnReset = document.getElementById('btnReset');
+        const dataTable = document.getElementById('dataTable');
+        const airResistanceCheckbox = document.getElementById('airResistance');
+        const airResistanceLabel = document.getElementById('airResistanceLabel');
+        const simInfoBox = document.getElementById('simInfoBox');
+        const conclusionText = document.getElementById('conclusionText');
+
+        // 초기화 함수
+        function init() {
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+            btnLaunch.addEventListener('click', startSimulation);
+            btnReset.addEventListener('click', resetSimulation);
+            
+            airResistanceCheckbox.addEventListener('change', (e) => {
+                hasAirResistance = e.target.checked;
+                airResistanceLabel.textContent = hasAirResistance ? '적용' : '무시';
+                simInfoBox.textContent = hasAirResistance ? 'g = 9.8 m/s² (공기 저항 작용)' : 'g = 9.8 m/s² (공기 저항 무시)';
+                
+                if (hasAirResistance) {
+                    conclusionText.innerHTML = `포물선 운동을 하는 물체가 위로 올라갈 때는 운동 에너지가 감소하고 위치 에너지가 증가합니다. <strong>공기 저항이 작용하면 역학적 에너지의 일부가 열에너지 등으로 전환되므로, 역학적 에너지가 보존되지 않고 점차 감소함</strong>을 확인할 수 있습니다.`;
+                } else {
+                    conclusionText.innerHTML = `포물선 운동을 하는 물체가 위로 올라갈 때는 운동 에너지가 감소하고 위치 에너지가 증가합니다. 내려올 때는 반대로 위치 에너지가 감소하고 운동 에너지가 증가합니다. <strong>하지만 두 에너지의 합인 역학적 에너지는 공기 저항이 없을 때 항상 일정하게 보존됨</strong>을 데이터와 그래프로 확인할 수 있습니다.`;
+                }
+            });
+            
+            initChart();
+            drawEmptyGrid();
+            renderEmptyTable();
+        }
+
+        // 캔버스 크기 조정
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+            width = canvas.width;
+            height = canvas.height;
+            if(!isAnimating && fullTrajectory.length === 0) drawEmptyGrid();
+            else if(!isAnimating) drawScene(fullTrajectory[fullTrajectory.length-1].t);
+        }
+
+        function calculateTrajectory() {
+            v0 = parseFloat(document.getElementById('velocity').value);
+            const angleDeg = parseFloat(document.getElementById('angle').value);
+            theta = angleDeg * Math.PI / 180;
+            mass = parseFloat(document.getElementById('mass').value);
+
+            v0x = v0 * Math.cos(theta);
+            v0y = v0 * Math.sin(theta);
+
+            simData = [];
+            fullTrajectory = [];
+            
+            const dt = 0.002; // 수치 적분을 위한 미세 시간 간격
+            const k = hasAirResistance ? 0.015 : 0; // 공기 저항 계수 (시각적 효과를 위해 적절히 조절된 값)
+            
+            let t = 0;
+            let x = 0;
+            let y = 0;
+            let vx = v0x;
+            let vy = v0y;
+            
+            let maxX = 0;
+            let maxY = 0;
+            
+            let lastSimT = -0.1;
+            let lastTrajT = -0.016;
+
+            // 공이 지면에 닿을 때까지 오일러 방법을 이용해 반복 계산
+            while (y >= 0 || t === 0) {
+                const vSq = vx*vx + vy*vy;
+                const v = Math.sqrt(vSq);
+                const ke = 0.5 * mass * vSq;
+                const pe = mass * g * Math.max(0, y);
+                const me = ke + pe;
+                
+                const currentState = { t, x, y: Math.max(0, y), vx, vy, ke, pe, me };
+                
+                // 0.1초 단위로 표 데이터 저장
+                if (t - lastSimT >= 0.1 || t === 0) {
+                    simData.push(currentState);
+                    lastSimT = t;
+                }
+                
+                // 60fps 애니메이션용 데이터 저장
+                if (t - lastTrajT >= 0.016 || t === 0) {
+                    fullTrajectory.push(currentState);
+                    lastTrajT = t;
+                }
+                
+                // 공기 저항에 의한 가속도 계산 (F = -k * v^2)
+                const Fd = k * v * v;
+                const ax = hasAirResistance && v > 0 ? (-Fd * (vx / v) / mass) : 0;
+                const ay = -g + (hasAirResistance && v > 0 ? (-Fd * (vy / v) / mass) : 0);
+                
+                // 속도 및 위치 업데이트 (Euler method)
+                vx += ax * dt;
+                vy += ay * dt;
+                x += vx * dt;
+                y += vy * dt;
+                t += dt;
+                
+                if (x > maxX) maxX = x;
+                if (y > maxY) maxY = y;
+            }
+
+            // 마지막 착지 순간을 정확히 0으로 보정하여 추가
+            const finalState = {
+                t: t, 
+                x: x, 
+                y: 0, 
+                vx: vx, 
+                vy: vy, 
+                ke: 0.5 * mass * (vx*vx + vy*vy), 
+                pe: 0, 
+                me: 0.5 * mass * (vx*vx + vy*vy)
+            };
+            
+            // 데이터가 겹치지 않게 시간 간격을 확인 후 삽입
+            if (simData.length > 0 && simData[simData.length - 1].t < t - 0.01) {
+                simData.push(finalState);
+            }
+            if (fullTrajectory.length > 0 && fullTrajectory[fullTrajectory.length - 1].t < t - 0.001) {
+                fullTrajectory.push(finalState);
+            }
+            
+            const maxRange = maxX;
+            const maxHeight = maxY === 0 ? 1 : maxY; 
+
+            // 캔버스 여백 고려 스케일링 (픽셀/미터)
+            const scaleX = (width - 60) / maxRange;
+            const scaleY = (height - 60) / maxHeight;
+            scale = Math.min(scaleX, scaleY);
+            
+            offsetX = 30; // 왼쪽 여백
+            offsetY = height - 30; // 바닥 여백
+        }
+
+        function drawEmptyGrid() {
+            ctx.clearRect(0, 0, width, height);
+            
+            // 모눈종이 배경 그리기
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            const gridSize = 20; // 20px 단위 모눈
+            
+            for(let x = 0; x < width; x += gridSize) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+            }
+            for(let y = 0; y < height; y += gridSize) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+            }
+
+            // 바닥 선 (x축) 및 기준 선 (y축)
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(30, 0); ctx.lineTo(30, height); // y축
+            ctx.moveTo(0, height - 30); ctx.lineTo(width, height - 30); // x축
+            ctx.stroke();
+            
+            // 공 초기 위치
+            drawBall(30, height - 30, '#d1d5db');
+        }
+
+        function drawScene(currentT) {
+            drawEmptyGrid();
+            
+            // 궤적 그리기 (현재 시간까지)
+            ctx.fillStyle = '#93c5fd';
+            for(let i=0; i<fullTrajectory.length; i++) {
+                const pt = fullTrajectory[i];
+                if(pt.t > currentT) break;
+                
+                const cx = offsetX + (pt.x * scale);
+                const cy = offsetY - (pt.y * scale);
+                
+                // 0.1초 단위 점은 크게 표시
+                if (Math.abs(pt.t % 0.1) < 0.01) {
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, 3, 0, Math.PI*2);
+                    ctx.fillStyle = '#3b82f6';
+                    ctx.fill();
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, 1, 0, Math.PI*2);
+                    ctx.fillStyle = '#93c5fd';
+                    ctx.fill();
+                }
+            }
+
+            // 현재 시간에 맞는 위치를 궤적 데이터에서 선형 보간으로 찾기
+            let currentPoint = fullTrajectory[0];
+            for(let i=0; i<fullTrajectory.length - 1; i++) {
+                if (fullTrajectory[i].t <= currentT && fullTrajectory[i+1].t >= currentT) {
+                    const p1 = fullTrajectory[i];
+                    const p2 = fullTrajectory[i+1];
+                    const ratio = (currentT - p1.t) / (p2.t - p1.t);
+                    currentPoint = {
+                        x: p1.x + (p2.x - p1.x) * ratio,
+                        y: p1.y + (p2.y - p1.y) * ratio
+                    };
+                    break;
+                }
+            }
+            if (currentT >= fullTrajectory[fullTrajectory.length-1].t) {
+                currentPoint = fullTrajectory[fullTrajectory.length-1];
+            }
+
+            const cx = offsetX + (currentPoint.x * scale);
+            const cy = offsetY - (currentPoint.y * scale);
+            drawBall(cx, cy, '#ef4444');
+            
+            simTimeEl.textContent = `t = ${currentT.toFixed(2)} s`;
+        }
+
+        function drawBall(x, y, color) {
+            ctx.beginPath();
+            ctx.arc(x, y, 10, 0, Math.PI * 2);
+            ctx.fillStyle = color;
+            ctx.fill();
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            // 그림자 효과
+            ctx.beginPath();
+            ctx.arc(x-3, y-3, 3, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255,255,255,0.4)';
+            ctx.fill();
+        }
+
+        function startSimulation() {
+            if (isAnimating) return;
+            calculateTrajectory();
+            
+            isAnimating = true;
+            btnLaunch.disabled = true;
+            btnLaunch.classList.replace('bg-blue-600', 'bg-blue-400');
+            
+            startTime = performance.now();
+            requestAnimationFrame(animate);
+        }
+
+        function animate(timestamp) {
+            // 실제 시간보다 약간 느리게 재생 (관찰을 위해 0.5배속)
+            let elapsed = (timestamp - startTime) / 1000 * 0.5; 
+            const maxTime = fullTrajectory[fullTrajectory.length - 1].t;
+
+            if (elapsed >= maxTime) {
+                elapsed = maxTime;
+                isAnimating = false;
+                btnLaunch.disabled = false;
+                btnLaunch.classList.replace('bg-blue-400', 'bg-blue-600');
+                
+                // 애니메이션 종료 시 표와 그래프 업데이트
+                renderTable();
+                updateChart();
+            }
+
+            drawScene(elapsed);
+
+            if (isAnimating) {
+                animationId = requestAnimationFrame(animate);
+            }
+        }
+
+        function resetSimulation() {
+            cancelAnimationFrame(animationId);
+            isAnimating = false;
+            btnLaunch.disabled = false;
+            btnLaunch.classList.replace('bg-blue-400', 'bg-blue-600');
+            simTimeEl.textContent = `t = 0.00 s`;
+            
+            drawEmptyGrid();
+            renderEmptyTable();
+            clearChart();
+        }
+
+        // 표 렌더링 로직 (활동지 양식 맞춤)
+        function renderEmptyTable() {
+            dataTable.innerHTML = `
+                <thead class="text-xs text-gray-700 uppercase bg-gray-100">
+                    <tr><th class="px-4 py-3 sticky-col">구분 \\ 시간</th><th class="px-4 py-3">데이터 없음</th></tr>
+                </thead>
+                <tbody>
+                    <tr class="bg-white border-b"><td class="px-4 py-2 sticky-col">수평 위치 x (m)</td><td>-</td></tr>
+                    <tr class="bg-white border-b"><td class="px-4 py-2 sticky-col">수평 속력 vx (m/s)</td><td>-</td></tr>
+                    <tr class="bg-white border-b"><td class="px-4 py-2 sticky-col">연직 위치 y (m)</td><td>-</td></tr>
+                    <tr class="bg-white border-b"><td class="px-4 py-2 sticky-col">연직 속력 vy (m/s)</td><td>-</td></tr>
+                    <tr class="bg-blue-50 border-b"><td class="px-4 py-2 sticky-col">운동 에너지 (J)</td><td>-</td></tr>
+                    <tr class="bg-green-50 border-b"><td class="px-4 py-2 sticky-col">위치 에너지 (J)</td><td>-</td></tr>
+                    <tr class="bg-purple-50 font-bold"><td class="px-4 py-2 sticky-col">역학적 에너지 (J)</td><td>-</td></tr>
+                </tbody>
+            `;
+        }
+
+        function renderTable() {
+            // 헤더 (시간) 생성
+            let theadHtml = `<tr><th class="px-4 py-3 sticky-col">구분 \\ 시간 (s)</th>`;
+            simData.forEach(d => {
+                theadHtml += `<th class="px-4 py-3">${d.t.toFixed(2)}</th>`;
+            });
+            theadHtml += `</tr>`;
+
+            // 바디 행 생성 유틸
+            const makeRow = (title, key, cssClass="") => {
+                let row = `<tr class="border-b ${cssClass}"><td class="px-4 py-2 sticky-col">${title}</td>`;
+                simData.forEach(d => {
+                    row += `<td class="px-4 py-2">${d[key].toFixed(2)}</td>`;
+                });
+                row += `</tr>`;
+                return row;
+            };
+
+            let tbodyHtml = "";
+            tbodyHtml += makeRow("수평 위치 x (m)", "x", "bg-white");
+            tbodyHtml += makeRow("수평 속력 v<sub>x</sub> (m/s)", "vx", "bg-white");
+            tbodyHtml += makeRow("연직 위치 y (m)", "y", "bg-white");
+            tbodyHtml += makeRow("연직 속력 v<sub>y</sub> (m/s)", "vy", "bg-white");
+            tbodyHtml += makeRow("운동 에너지 E<sub>k</sub> (J)", "ke", "bg-blue-50 text-blue-700");
+            tbodyHtml += makeRow("위치 에너지 E<sub>p</sub> (J)", "pe", "bg-green-50 text-green-700");
+            tbodyHtml += makeRow("역학적 에너지 (J)", "me", "bg-purple-50 font-bold text-purple-700");
+
+            dataTable.innerHTML = `
+                <thead class="text-xs text-gray-700 uppercase bg-gray-100">${theadHtml}</thead>
+                <tbody>${tbodyHtml}</tbody>
+            `;
+        }
+
+        function initChart() {
+            const ctxChart = document.getElementById('energyChart').getContext('2d');
+            energyChart = new Chart(ctxChart, {
+                type: 'line',
+                data: {
+                    datasets: [
+                        {
+                            label: '운동 에너지 (J)',
+                            borderColor: '#3b82f6', // blue-500
+                            backgroundColor: '#3b82f6',
+                            data: [],
+                            tension: 0.4,
+                            borderWidth: 2,
+                            pointRadius: 3
+                        },
+                        {
+                            label: '위치 에너지 (J)',
+                            borderColor: '#22c55e', // green-500
+                            backgroundColor: '#22c55e',
+                            data: [],
+                            tension: 0.4,
+                            borderWidth: 2,
+                            pointRadius: 3
+                        },
+                        {
+                            label: '역학적 에너지 (J)',
+                            borderColor: '#a855f7', // purple-500
+                            backgroundColor: '#a855f7',
+                            data: [],
+                            borderDash: [5, 5], // 점선
+                            tension: 0,
+                            borderWidth: 3,
+                            pointRadius: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    scales: {
+                        x: { 
+                            type: 'linear', // X축을 단순 라벨이 아닌 수치형 선형 축으로 변경 
+                            title: { display: true, text: '시간 (초)' } 
+                        },
+                        y: { 
+                            title: { display: true, text: '에너지 (J)' }, 
+                            beginAtZero: true 
+                        }
+                    },
+                    plugins: {
+                        legend: { position: 'top' },
+                        tooltip: {
+                            callbacks: {
+                                title: function(tooltipItems) {
+                                    // 툴팁 제목을 해당 X값(시간)으로 표시
+                                    return '시간: ' + tooltipItems[0].parsed.x.toFixed(2) + ' 초';
+                                },
+                                label: function(context) {
+                                    return context.dataset.label + ': ' + context.parsed.y.toFixed(2) + ' J';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateChart() {
+            // X(시간)와 Y(에너지) 쌍을 가지는 객체 배열로 데이터 포맷 변경
+            const keData = simData.map(d => ({ x: d.t, y: d.ke }));
+            const peData = simData.map(d => ({ x: d.t, y: d.pe }));
+            const meData = simData.map(d => ({ x: d.t, y: d.me }));
+
+            energyChart.data.datasets[0].data = keData;
+            energyChart.data.datasets[1].data = peData;
+            energyChart.data.datasets[2].data = meData;
+            
+            // Y축 최대값을 역학적 에너지보다 살짝 높게 설정하여 그래프 여백 확보
+            const maxE = Math.max(...simData.map(d => d.me)) * 1.2;
+            energyChart.options.scales.y.max = maxE === 0 ? 10 : maxE;
+
+            energyChart.update();
+        }
+
+        function clearChart() {
+            energyChart.data.datasets.forEach(ds => ds.data = []);
+            delete energyChart.options.scales.y.max;
+            energyChart.update();
+        }
+
+        // 페이지 로드 시 초기화
+        window.onload = init;
+
+    </script>
+</body>
+</html>

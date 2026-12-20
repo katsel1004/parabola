@@ -1,0 +1,2375 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>포물선 운동과 역학적 에너지 보존 가상 실험실</title>
+
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js 로드 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- 가독성이 뛰어난 웹폰트 (Pretendard & JetBrains Mono) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* 기본 타이포그래피 및 배경 설정 */
+        :root {
+            color-scheme: light;
+        }
+        body {
+            font-family: 'Pretendard', 'Inter', 'Malgun Gothic', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(180deg, #eef2f7 0%, #f8fafc 40%, #f1f5f9 100%);
+            color: #0f172a;
+            overflow-x: hidden;
+        }
+        .font-mono-num {
+            font-family: 'JetBrains Mono', 'Inter', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* 캔버스 터치 드래그 시 페이지 스크롤 방지 */
+        #simCanvas {
+            touch-action: none;
+            cursor: grab;
+        }
+        #simCanvas:active {
+            cursor: grabbing;
+        }
+
+        /* 커스텀 슬라이더 스타일 */
+        input[type="range"].lab-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            border-radius: 9999px;
+            background: #e2e8f0;
+            outline: none;
+            cursor: pointer;
+        }
+        input[type="range"].lab-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #2563eb;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+            transition: transform 0.12s ease, background-color 0.12s ease;
+        }
+        input[type="range"].lab-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+            background: #1d4ed8;
+        }
+        input[type="range"].lab-slider::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #2563eb;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+            transition: transform 0.12s ease;
+        }
+
+        /* 타임라인 스크러버 전용 슬라이더 */
+        input[type="range"].timeline-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 8px;
+            border-radius: 9999px;
+            background: #e2e8f0;
+            outline: none;
+            cursor: pointer;
+        }
+        input[type="range"].timeline-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #0f172a;
+            border: 3px solid #bef264;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.3);
+            transition: transform 0.12s ease;
+        }
+        input[type="range"].timeline-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type="range"].timeline-slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #0f172a;
+            border: 3px solid #bef264;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.3);
+        }
+
+        /* 데이터 표 스타일 및 고정 열 */
+        .table-scroll {
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 #f1f5f9;
+        }
+        .table-scroll::-webkit-scrollbar {
+            height: 8px;
+        }
+        .table-scroll::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .table-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        .sticky-col {
+            position: sticky;
+            left: 0;
+            z-index: 10;
+            border-right: 2px solid #cbd5e1;
+        }
+
+        /* 선택된 시간 열 강조 */
+        .col-active {
+            background-color: #fef9c3 !important;
+            box-shadow: inset 2px 0 0 #eab308, inset -2px 0 0 #eab308;
+        }
+        th.col-active {
+            background-color: #facc15 !important;
+            color: #0f172a !important;
+        }
+        .col-clickable {
+            cursor: pointer;
+            transition: background-color 0.12s ease;
+        }
+        .col-clickable:hover {
+            background-color: #e0f2fe !important;
+        }
+
+        /* 녹화 점 깜빡임 애니메이션 */
+        @keyframes recPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.25; }
+        }
+        .rec-dot {
+            animation: recPulse 1.2s ease-in-out infinite;
+        }
+
+        /* 토스트 메시지 애니메이션 */
+        #toastContainer {
+            pointer-events: none;
+        }
+        .toast-item {
+            animation: slideUpFade 0.25s ease-out;
+        }
+        @keyframes slideUpFade {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen py-3 px-2 sm:py-6 sm:px-5 lg:px-8">
+
+    <!-- 전체 앱 컨테이너 -->
+    <div class="max-w-[1440px] mx-auto space-y-5">
+
+        <!-- 상단 헤더 영역 -->
+        <header class="bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-900 text-white rounded-2xl shadow-lg p-4 sm:p-6 border border-slate-700/50">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div class="space-y-1.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-lime-400/20 text-lime-200 border border-lime-400/30">
+                            비상교육 역학과 에너지 · Ⅰ-02 탐구 활동
+                        </span>
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-white/10 text-blue-100 border border-white/15">
+                            중력가속도 g = 9.8 m/s²
+                        </span>
+                    </div>
+                    <h1 class="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight">
+                        포물선 운동과 역학적 에너지 보존 가상 실험실
+                    </h1>
+                    <p class="text-xs sm:text-sm text-blue-100/90 max-w-3xl">
+                        발사 조건과 공기 저항 여부를 조절한 뒤 영상을 재생하거나 타임라인·공을 직접 드래그해 0.1초 간격의 위치, 속력, 에너지를 분석해 보세요.
+                    </p>
+                </div>
+
+                <!-- 빠른 프리셋 / 기본값 복원 버튼 -->
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button id="btnPresetStandard" type="button" class="px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 transition active:scale-95">
+                        교과서 기본 조건 (7m/s, 60°)
+                    </button>
+                    <button id="btnPresetHighArc" type="button" class="px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 transition active:scale-95">
+                        고속 장거리 (12m/s, 45°)
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- 메인 워크스페이스 (좌: 시뮬레이션 / 우: 실시간 에너지 그래프) -->
+        <main class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+
+            <!-- 왼쪽 컬럼: 조건 설정 + 시뮬레이션 캔버스 + 재생 컨트롤 -->
+            <section class="xl:col-span-7 flex flex-col gap-4">
+
+                <!-- 1. 발사 조건 컨트롤 패널 -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+                    <div class="flex items-center justify-between mb-3.5">
+                        <h2 class="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span>
+                            발사 조건 및 환경 설정
+                        </h2>
+                        <span id="initialEnergyBadge" class="text-xs font-mono-num font-semibold text-purple-700 bg-purple-50 border border-purple-200 px-2.5 py-1 rounded-lg">
+                            초기 역학적 에너지 E₀ = 4.90 J
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <!-- 초기 발사 속력 -->
+                        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+                            <div class="flex items-center justify-between mb-2">
+                                <label for="velocityInput" class="text-xs font-bold text-slate-700">발사 속력 v₀</label>
+                                <div class="flex items-center gap-1">
+                                    <input type="number" id="velocityInput" value="7" min="1" max="20" step="0.5"
+                                        class="w-16 text-right font-mono-num text-sm font-bold text-blue-700 bg-white border border-slate-300 rounded-lg px-2 py-0.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <span class="text-xs font-medium text-slate-500">m/s</span>
+                                </div>
+                            </div>
+                            <input type="range" id="velocitySlider" class="lab-slider w-full" min="1" max="20" step="0.5" value="7">
+                            <div class="flex justify-between text-[10px] text-slate-400 mt-1 font-mono-num">
+                                <span>1</span><span>10</span><span>20</span>
+                            </div>
+                        </div>
+
+                        <!-- 발사 각도 -->
+                        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+                            <div class="flex items-center justify-between mb-2">
+                                <label for="angleInput" class="text-xs font-bold text-slate-700">발사 각도 θ</label>
+                                <div class="flex items-center gap-1">
+                                    <input type="number" id="angleInput" value="60" min="10" max="85" step="1"
+                                        class="w-16 text-right font-mono-num text-sm font-bold text-blue-700 bg-white border border-slate-300 rounded-lg px-2 py-0.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <span class="text-xs font-medium text-slate-500">°</span>
+                                </div>
+                            </div>
+                            <input type="range" id="angleSlider" class="lab-slider w-full" min="10" max="85" step="1" value="60">
+                            <div class="flex justify-between text-[10px] text-slate-400 mt-1 font-mono-num">
+                                <span>10°</span><span>45°</span><span>85°</span>
+                            </div>
+                        </div>
+
+                        <!-- 공의 질량 -->
+                        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+                            <div class="flex items-center justify-between mb-2">
+                                <label for="massInput" class="text-xs font-bold text-slate-700">공의 질량 m</label>
+                                <div class="flex items-center gap-1">
+                                    <input type="number" id="massInput" value="0.2" min="0.1" max="5" step="0.1"
+                                        class="w-16 text-right font-mono-num text-sm font-bold text-blue-700 bg-white border border-slate-300 rounded-lg px-2 py-0.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <span class="text-xs font-medium text-slate-500">kg</span>
+                                </div>
+                            </div>
+                            <input type="range" id="massSlider" class="lab-slider w-full" min="0.1" max="5" step="0.1" value="0.2">
+                            <div class="flex justify-between text-[10px] text-slate-400 mt-1 font-mono-num">
+                                <span>0.1</span><span>2.5</span><span>5.0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 공기 저항 스위치 및 강도/비교 옵션 -->
+                    <div class="mt-3.5 pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <!-- 공기 저항 토글 스위치 -->
+                            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none bg-slate-50 hover:bg-slate-100 px-3 py-2 rounded-xl border border-slate-200 transition">
+                                <input type="checkbox" id="airResistanceToggle" class="sr-only peer">
+                                <div class="relative w-11 h-6 bg-slate-300 rounded-full transition-colors peer-checked:bg-amber-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:shadow-sm after:transition-transform peer-checked:after:translate-x-5"></div>
+                                <span class="text-xs sm:text-sm font-bold text-slate-700">
+                                    공기 저항: <span id="airResistanceStatus" class="text-slate-500">무시 (보존)</span>
+                                </span>
+                            </label>
+
+                            <!-- 공기 저항 세기 선택 (켜졌을 때 활성화) -->
+                            <div id="dragStrengthGroup" class="hidden items-center gap-1.5 bg-amber-50 border border-amber-200 rounded-xl p-1">
+                                <span class="text-[11px] font-bold text-amber-800 px-1.5">저항 세기</span>
+                                <button type="button" data-k="0.005" class="drag-btn px-2.5 py-1 text-xs font-semibold rounded-lg text-amber-800 hover:bg-amber-100 transition">약함</button>
+                                <button type="button" data-k="0.015" class="drag-btn px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-500 text-white shadow-sm transition">보통</button>
+                                <button type="button" data-k="0.04" class="drag-btn px-2.5 py-1 text-xs font-semibold rounded-lg text-amber-800 hover:bg-amber-100 transition">강함</button>
+                            </div>
+                        </div>
+
+                        <!-- 시각 표시 옵션 토글 칩들 -->
+                        <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white cursor-pointer select-none hover:bg-slate-50">
+                                <input type="checkbox" id="optStrobe" checked class="accent-blue-600 rounded">
+                                <span class="text-slate-700">다중섬광 (0.1s)</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white cursor-pointer select-none hover:bg-slate-50">
+                                <input type="checkbox" id="optVectors" checked class="accent-blue-600 rounded">
+                                <span class="text-slate-700">속도 벡터</span>
+                            </label>
+                            <label id="optCompareWrap" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-200 bg-amber-50/70 cursor-pointer select-none hover:bg-amber-100/70">
+                                <input type="checkbox" id="optCompare" checked class="accent-amber-600 rounded">
+                                <span class="text-amber-900">무저항 비교선</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. 시뮬레이션 캔버스 카드 -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <!-- 캔버스 상단 상태 바 -->
+                    <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div class="flex items-center gap-2.5">
+                            <span id="recBadge" class="inline-flex items-center gap-1.5 font-mono-num font-bold text-slate-600 bg-white border border-slate-200 px-2.5 py-1 rounded-full">
+                                <span id="recDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                                <span id="recText">STANDBY</span>
+                            </span>
+                            <span id="simEnvLabel" class="font-medium text-slate-600">
+                                이상적 포물선 운동 (공기 저항 무시)
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-3 font-mono-num font-bold">
+                            <span class="text-slate-500">최고점 <span id="summaryMaxH" class="text-emerald-700">0.00</span> m</span>
+                            <span class="text-slate-500">수평도달 <span id="summaryRange" class="text-blue-700">0.00</span> m</span>
+                            <span class="text-slate-500">비행시간 <span id="summaryFlightT" class="text-slate-900">0.00</span> s</span>
+                        </div>
+                    </div>
+
+                    <!-- 고해상도 시뮬레이션 캔버스 -->
+                    <div class="relative bg-white w-full aspect-[16/10] min-h-[260px] max-h-[500px]">
+                        <canvas id="simCanvas" class="w-full h-full block"></canvas>
+
+                        <!-- 좌측 하단 안내 뱃지 (터치/마우스 드래그 힌트) -->
+                        <div class="pointer-events-none hidden sm:flex items-center gap-1.5 absolute bottom-2 right-3 text-[11px] font-medium text-slate-500 bg-white/85 backdrop-blur-sm border border-slate-200/80 px-2 py-0.5 rounded-md">
+                            캔버스 위 공을 좌우로 드래그해 원하는 시점을 관찰할 수 있습니다
+                        </div>
+                    </div>
+
+                    <!-- 실시간 에너지 막대 및 현재 시점 계측치 HUD (캔버스를 가리지 않도록 하단 도킹) -->
+                    <div class="px-4 py-3 bg-slate-50/90 border-t border-slate-200 space-y-2.5">
+                        <!-- 현재 위치 / 속도 숫자 요약 -->
+                        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
+                            <div class="bg-white rounded-lg border border-slate-200 px-2 py-1.5">
+                                <div class="text-[10px] font-semibold text-slate-400">시간 t</div>
+                                <div id="hudT" class="font-mono-num text-sm font-bold text-slate-900">0.00 s</div>
+                            </div>
+                            <div class="bg-white rounded-lg border border-slate-200 px-2 py-1.5">
+                                <div class="text-[10px] font-semibold text-slate-400">수평 위치 x</div>
+                                <div id="hudX" class="font-mono-num text-sm font-bold text-slate-800">0.00 m</div>
+                            </div>
+                            <div class="bg-white rounded-lg border border-slate-200 px-2 py-1.5">
+                                <div class="text-[10px] font-semibold text-slate-400">연직 위치 y</div>
+                                <div id="hudY" class="font-mono-num text-sm font-bold text-slate-800">0.00 m</div>
+                            </div>
+                            <div class="bg-white rounded-lg border border-slate-200 px-2 py-1.5">
+                                <div class="text-[10px] font-semibold text-teal-600">수평 속력 vₓ</div>
+                                <div id="hudVx" class="font-mono-num text-sm font-bold text-teal-700">0.00 m/s</div>
+                            </div>
+                            <div class="col-span-2 sm:col-span-1 bg-white rounded-lg border border-slate-200 px-2 py-1.5">
+                                <div class="text-[10px] font-semibold text-rose-600">연직 속도 vᵧ</div>
+                                <div id="hudVy" class="font-mono-num text-sm font-bold text-rose-700">0.00 m/s</div>
+                            </div>
+                        </div>
+
+                        <!-- 에너지 비율 누적 막대 (Ek + Ep + Q = E0) -->
+                        <div class="space-y-1">
+                            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold">
+                                <div class="flex flex-wrap items-center gap-3 font-mono-num">
+                                    <span class="inline-flex items-center gap-1 text-blue-700">
+                                        <span class="w-2.5 h-2.5 rounded-sm bg-blue-600"></span>운동 Eₖ <strong id="hudEk">0.00</strong> J
+                                    </span>
+                                    <span class="inline-flex items-center gap-1 text-emerald-700">
+                                        <span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>위치 Eₚ <strong id="hudEp">0.00</strong> J
+                                    </span>
+                                    <span class="inline-flex items-center gap-1 text-purple-700">
+                                        <span class="w-2.5 h-2.5 rounded-sm bg-purple-600"></span>역학적 E <strong id="hudMe">0.00</strong> J
+                                    </span>
+                                    <span id="hudLossWrap" class="hidden inline-flex items-center gap-1 text-amber-700">
+                                        <span class="w-2.5 h-2.5 rounded-sm bg-amber-400"></span>손실(열) Q <strong id="hudLoss">0.00</strong> J
+                                    </span>
+                                </div>
+                                <span class="text-slate-400 text-[10px] font-medium">초기 E₀ 대비 에너지 분배</span>
+                            </div>
+                            <div class="w-full h-3.5 bg-slate-200 rounded-full overflow-hidden flex shadow-inner">
+                                <div id="barEk" class="h-full bg-blue-600 transition-none" style="width: 100%"></div>
+                                <div id="barEp" class="h-full bg-emerald-500 transition-none" style="width: 0%"></div>
+                                <div id="barLoss" class="h-full bg-amber-400 transition-none" style="width: 0%; background-image: repeating-linear-gradient(45deg, transparent, transparent 4px, rgba(255,255,255,0.35) 4px, rgba(255,255,255,0.35) 8px);"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3. 동영상 분석형 재생 컨트롤러 & 타임라인 스크러버 -->
+                    <div class="p-3.5 sm:p-4 bg-white border-t border-slate-200 space-y-3">
+                        <!-- 타임라인 스크러버 -->
+                        <div class="flex items-center gap-3">
+                            <span class="font-mono-num text-xs font-bold text-slate-500 w-10 text-right shrink-0">0.00</span>
+                            <div class="relative flex-1 flex items-center">
+                                <input type="range" id="timeScrubber" class="timeline-slider w-full relative z-10" min="0" max="1" step="0.001" value="0">
+                                <!-- 0.1초 단위 눈금 틱 마커 컨테이너 -->
+                                <div id="scrubberTicks" class="pointer-events-none absolute inset-x-2.5 top-1/2 -translate-y-1/2 h-3 z-0"></div>
+                            </div>
+                            <span id="scrubberMaxLabel" class="font-mono-num text-xs font-bold text-slate-700 w-12 shrink-0">1.24 s</span>
+                        </div>
+
+                        <!-- 버튼 행 -->
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button id="btnPlayPause" type="button" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-sm shadow-blue-600/20 transition active:scale-95">
+                                    <svg id="iconPlay" class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                                    <svg id="iconPause" class="w-4 h-4 fill-current hidden" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                                    <span id="btnPlayLabel">발사 / 재생</span>
+                                </button>
+                                <button id="btnReset" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm border border-slate-200 transition active:scale-95">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                    초기화
+                                </button>
+                                <div class="inline-flex rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+                                    <button id="btnPrevFrame" type="button" title="0.1초 이전 프레임" class="px-3 py-2 text-xs font-mono-num font-bold text-slate-700 hover:bg-slate-200 transition active:bg-slate-300">
+                                        ◀ -0.1s
+                                    </button>
+                                    <button id="btnNextFrame" type="button" title="0.1초 다음 프레임" class="px-3 py-2 text-xs font-mono-num font-bold text-slate-700 hover:bg-slate-200 border-l border-slate-200 transition active:bg-slate-300">
+                                        +0.1s ▶
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- 재생 속도 선택 -->
+                            <div class="inline-flex items-center gap-1 bg-slate-100 rounded-xl p-1 border border-slate-200">
+                                <span class="text-[11px] font-bold text-slate-500 px-1.5">배속</span>
+                                <button type="button" data-speed="0.25" class="speed-btn px-2 py-1 text-xs font-mono-num font-bold rounded-lg text-slate-600 hover:bg-white transition">0.25×</button>
+                                <button type="button" data-speed="0.5" class="speed-btn px-2 py-1 text-xs font-mono-num font-bold rounded-lg bg-white text-blue-700 shadow-sm transition">0.5×</button>
+                                <button type="button" data-speed="1" class="speed-btn px-2 py-1 text-xs font-mono-num font-bold rounded-lg text-slate-600 hover:bg-white transition">1.0×</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 오른쪽 컬럼: 실시간 연동 에너지 그래프 (통합 / 개별 3종 탭) -->
+            <section class="xl:col-span-5 flex flex-col gap-4">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col h-full">
+                    <!-- 그래프 카드 헤더 + 보기 전환 탭 -->
+                    <div class="p-4 border-b border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div>
+                            <h2 class="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-purple-600 inline-block"></span>
+                                시간에 따른 에너지 변화 그래프
+                            </h2>
+                            <p class="text-[11px] text-slate-500 mt-0.5">
+                                가로축은 일정한 <strong>선형 시간 눈금</strong>으로, 착지 시점(예: 1.24s)까지 정확하게 표시됩니다.
+                            </p>
+                        </div>
+
+                        <!-- 보기 모드 탭 버튼 -->
+                        <div class="inline-flex bg-slate-200/80 rounded-xl p-1 shrink-0 self-start sm:self-center">
+                            <button id="tabCombined" type="button" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-white text-slate-900 shadow-sm transition">
+                                통합 비교
+                            </button>
+                            <button id="tabSeparate" type="button" class="px-3 py-1.5 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 transition">
+                                개별 3종 (활동지)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 그래프 본문 -->
+                    <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+                        <!-- 모드 1: 통합 그래프 -->
+                        <div id="viewCombined" class="w-full">
+                            <div class="flex flex-wrap items-center justify-center gap-3 text-xs font-semibold mb-3">
+                                <span class="inline-flex items-center gap-1.5 text-slate-700">
+                                    <span class="w-4 h-1 rounded-full bg-blue-600"></span>운동 에너지 (Eₖ)
+                                </span>
+                                <span class="inline-flex items-center gap-1.5 text-slate-700">
+                                    <span class="w-4 h-1 rounded-full bg-emerald-500"></span>위치 에너지 (Eₚ)
+                                </span>
+                                <span class="inline-flex items-center gap-1.5 text-slate-700">
+                                    <span class="w-4 h-0 border-t-2 border-dashed border-purple-600"></span>역학적 에너지 (E)
+                                </span>
+                                <span id="legendInitialE" class="hidden inline-flex items-center gap-1.5 text-slate-500">
+                                    <span class="w-4 h-0 border-t-2 border-dotted border-slate-400"></span>초기 에너지 (E₀)
+                                </span>
+                            </div>
+                            <div class="relative w-full h-[320px] sm:h-[380px] xl:h-[440px]">
+                                <canvas id="combinedChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- 모드 2: 활동지 개별 그래프 3종 (동일 축 스케일로 수직 정렬) -->
+                        <div id="viewSeparate" class="hidden w-full space-y-3">
+                            <div class="bg-blue-50/40 rounded-xl border border-blue-100 p-2.5">
+                                <div class="text-xs font-bold text-blue-800 mb-1 px-1 flex justify-between">
+                                    <span>운동 에너지 Eₖ (J)</span>
+                                    <span class="font-mono-num text-[11px] font-medium text-blue-600">½m(vₓ² + vᵧ²)</span>
+                                </div>
+                                <div class="relative w-full h-[140px]">
+                                    <canvas id="keChart"></canvas>
+                                </div>
+                            </div>
+
+                            <div class="bg-emerald-50/40 rounded-xl border border-emerald-100 p-2.5">
+                                <div class="text-xs font-bold text-emerald-800 mb-1 px-1 flex justify-between">
+                                    <span>위치 에너지 Eₚ (J)</span>
+                                    <span class="font-mono-num text-[11px] font-medium text-emerald-600">mgy</span>
+                                </div>
+                                <div class="relative w-full h-[140px]">
+                                    <canvas id="peChart"></canvas>
+                                </div>
+                            </div>
+
+                            <div class="bg-purple-50/40 rounded-xl border border-purple-100 p-2.5">
+                                <div class="text-xs font-bold text-purple-800 mb-1 px-1 flex justify-between">
+                                    <span>역학적 에너지 E (J)</span>
+                                    <span class="font-mono-num text-[11px] font-medium text-purple-600">Eₖ + Eₚ</span>
+                                </div>
+                                <div class="relative w-full h-[140px]">
+                                    <canvas id="meChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 그래프 읽기 안내 박스 -->
+                        <div class="bg-slate-50 rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs text-slate-600 leading-relaxed">
+                            <span class="font-bold text-slate-800">관찰 포인트:</span>
+                            점(●)은 활동지 기록 간격인 <strong>0.1초</strong> 단위와 <strong>정확한 착지 시점</strong>(주황색 세로 점선)을 나타내며, 곡선은 물리 엔진으로 계산한 연속 궤적입니다.
+                            <span id="graphInsightText" class="text-purple-700 font-semibold">
+                                공기 저항이 없을 때는 최고점에서도 수평 속력(vₓ) 덕분에 Eₖ > 0이며, Eₖ + Eₚ는 수평선으로 일정합니다.
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- 하단 전체 폭 영역 1: 활동지 측정 결과 표 (0.1초 간격 + 착지 시점) -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-4 sm:px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h2 class="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block"></span>
+                        측정 결과 표 (0.1초 간격 및 지면 착지 시점)
+                    </h2>
+                    <p class="text-[11px] sm:text-xs text-slate-500 mt-0.5">
+                        원하는 <strong>시간 열(Column)을 클릭</strong>하면 시뮬레이션과 그래프가 해당 시점으로 즉시 이동합니다.
+                    </p>
+                </div>
+
+                <!-- 표 유틸리티 버튼 -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="btnCopyTable" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold border border-slate-300 transition active:scale-95">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                        데이터 복사 (엑셀/시트)
+                    </button>
+                    <button id="btnDownloadCsv" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition active:scale-95">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                        CSV 저장
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto table-scroll">
+                <table class="w-full text-xs sm:text-sm text-center border-collapse font-mono-num" id="dataTable">
+                    <!-- JavaScript로 동적 생성 -->
+                </table>
+            </div>
+
+            <div class="px-4 sm:px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                <span>※ 연직 속도 v<sub>y</sub>의 부호는 <strong>+ 위쪽(상승)</strong>, <strong>- 아래쪽(하강)</strong> 방향을 의미하며, 운동 에너지 계산 시 제곱되므로 속력과 동일한 결과를 줍니다.</span>
+                <span>※ 표시 수치는 소수점 셋째 자리에서 반올림됩니다.</span>
+            </div>
+        </section>
+
+        <!-- 하단 전체 폭 영역 2: 탐구 활동 결론 도출 -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- 학생 직접 결론 작성 칸 -->
+            <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-sm sm:text-base font-bold text-slate-800">
+                        결론 도출: 포물선 운동을 하는 물체의 역학적 에너지는 시간에 따라 어떠한가?
+                    </h3>
+                    <button id="btnToggleAnswer" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition active:scale-95">
+                        예시 결론 보기
+                    </button>
+                </div>
+                <textarea id="studentConclusion" rows="3" placeholder="표와 그래프에서 확인한 운동 에너지, 위치 에너지, 역학적 에너지의 변화를 자신의 말로 정리해 보세요."
+                    class="w-full rounded-xl border border-slate-300 p-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y"></textarea>
+
+                <!-- 예시 결론 (토글) -->
+                <div id="sampleConclusionBox" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-sm text-amber-950 leading-relaxed">
+                    <div class="font-bold text-amber-800 mb-1 text-xs">💡 예시 결론 (현재 공기 저항 설정 기준)</div>
+                    <p id="sampleConclusionText"></p>
+                </div>
+            </div>
+
+            <!-- 수업용 핵심 질문 체크리스트 -->
+            <div class="lg:col-span-5 bg-gradient-to-br from-indigo-50 to-blue-50 rounded-2xl shadow-sm border border-blue-200/80 p-4 sm:p-5 space-y-2.5">
+                <h3 class="text-sm sm:text-base font-bold text-indigo-950 flex items-center gap-2">
+                    <span>🔍</span> 함께 생각해 보기 (심화 탐구)
+                </h3>
+                <ul class="space-y-2 text-xs sm:text-sm text-indigo-900/90 leading-relaxed list-disc pl-5">
+                    <li>공이 <strong>최고점</strong>에 도달했을 때 위치 에너지는 최대이지만 운동 에너지가 <strong>0이 아닌 이유</strong>는 무엇인가요?</li>
+                    <li>공의 <strong>질량 m</strong>을 두 배로 늘리면 궤적(수평 도달 거리)과 역학적 에너지 크기는 각각 어떻게 변하나요? (무저항 vs 공기 저항)</li>
+                    <li><strong>공기 저항을 켠 경우</strong>, 사라진 역학적 에너지는 어떤 에너지로 전환되었을까요?</li>
+                </ul>
+            </div>
+        </section>
+
+        <footer class="text-center text-xs text-slate-400 pb-4">
+            고등학교 2학년 역학과 에너지 수업 지원 가상 실험실 · 비상교육 탐구 활동지(Ⅰ-02. 포물선 운동) 기반
+        </footer>
+    </div>
+
+    <!-- 알림 토스트 메시지 영역 (alert 대체) -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 items-end"></div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // =========================================================================
+            // 1. 물리 상수 및 애플리케이션 상태 정의
+            // =========================================================================
+            const G = 9.8; // 중력가속도 (m/s², 교과서 기준)
+
+            const state = {
+                v0: 7,                 // 초기 속력 (m/s)
+                angleDeg: 60,          // 발사 각도 (°)
+                mass: 0.2,             // 질량 (kg)
+                hasAirDrag: false,     // 공기 저항 적용 여부
+                dragK: 0.015,          // 공기 저항 계수 (F_d = -k * v^2)
+                showStrobe: true,      // 0.1초 다중섬광 잔상 표시
+                showVectors: true,     // 실시간 속도 벡터 표시
+                showCompare: true,     // 공기 저항 시 무저항 비교 궤적 표시
+                playbackSpeed: 0.5,    // 재생 배속
+                chartMode: 'combined', // 'combined' | 'separate'
+
+                // 시뮬레이션 계산 결과
+                activeData: null,      // 현재 설정(무저항 또는 공기저항)의 물리 데이터 객체
+                vacuumData: null,      // 비교 기준용 무저항 물리 데이터 객체
+                bounds: null,          // 캔버스 고정 좌표 스케일 기준 (maxX, maxY)
+
+                // 재생 상태
+                currentTime: 0,        // 현재 관찰 시점 (초)
+                isPlaying: false,      // 재생 중 여부
+                isDraggingCanvas: false,
+                lastRafTimestamp: 0,
+                rafId: null,
+                tableHighlightTime: null // 표에서 활성 강조할 시간
+            };
+
+            // 캔버스 및 Chart.js 인스턴스 참조
+            let simCanvas, simCtx;
+            let canvasCssW = 0, canvasCssH = 0;
+            let viewTransform = { scale: 1, offsetX: 50, offsetY: 200, padLeft: 50, padRight: 28, padTop: 36, padBottom: 42 };
+
+            let combinedChart = null;
+            let keChart = null;
+            let peChart = null;
+            let meChart = null;
+
+            // DOM 요소 캐시
+            const el = {};
+
+            // =========================================================================
+            // 2. 유틸리티 함수 (포맷팅, 클램프, 토스트)
+            // =========================================================================
+            function fmt(num, digits = 2) {
+                const cleaned = Math.abs(num) < 1e-9 ? 0 : num;
+                return cleaned.toFixed(digits);
+            }
+
+            function clamp(val, min, max) {
+                return Math.min(max, Math.max(min, val));
+            }
+
+            // 사용자 알림 토스트 (alert() 대체)
+            function showToast(message, type = 'info') {
+                const container = document.getElementById('toastContainer');
+                const div = document.createElement('div');
+                const colors = {
+                    info: 'bg-slate-900 text-white border-slate-700',
+                    success: 'bg-emerald-700 text-white border-emerald-600',
+                    warning: 'bg-amber-600 text-white border-amber-500'
+                };
+                div.className = `toast-item px-4 py-2.5 rounded-xl shadow-lg border text-xs sm:text-sm font-semibold ${colors[type] || colors.info}`;
+                div.textContent = message;
+                container.appendChild(div);
+                setTimeout(() => {
+                    div.style.transition = 'opacity 0.25s ease';
+                    div.style.opacity = '0';
+                    setTimeout(() => div.remove(), 260);
+                }, 2400);
+            }
+
+            // 모눈종이 배경에 알맞은 깔끔한 미터(m) 눈금 간격 계산
+            function getNiceGridStep(maxMeters, targetCells = 8) {
+                if (maxMeters <= 0) return 0.5;
+                const raw = maxMeters / targetCells;
+                const candidates = [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 50];
+                for (const c of candidates) {
+                    if (c >= raw) return c;
+                }
+                return Math.ceil(raw / 10) * 10;
+            }
+
+            // 그래프 Y축 상한을 깔끔한 숫자로 올림
+            function getNiceMaxEnergy(rawMax) {
+                if (rawMax <= 0) return 10;
+                const padded = rawMax * 1.15;
+                const mag = Math.pow(10, Math.floor(Math.log10(padded)));
+                const norm = padded / mag;
+                let niceNorm;
+                if (norm <= 1.2) niceNorm = 1.2;
+                else if (norm <= 1.5) niceNorm = 1.5;
+                else if (norm <= 2) niceNorm = 2;
+                else if (norm <= 2.5) niceNorm = 2.5;
+                else if (norm <= 3) niceNorm = 3;
+                else if (norm <= 4) niceNorm = 4;
+                else if (norm <= 5) niceNorm = 5;
+                else if (norm <= 6) niceNorm = 6;
+                else if (norm <= 8) niceNorm = 8;
+                else niceNorm = 10;
+                return niceNorm * mag;
+            }
+
+            // =========================================================================
+            // 3. 고정밀 물리 엔진 (무저항: 해석해 / 공기저항: RK4 수치 적분)
+            // =========================================================================
+            function computeAcceleration(vx, vy, mass, k) {
+                if (k <= 0) return { ax: 0, ay: -G };
+                const speed = Math.hypot(vx, vy);
+                // F_d = -k * v^2 * (v_vec / v) = -k * v * v_vec (v=0에서도 나눗셈 오류 방지)
+                const dragRatio = (k * speed) / mass;
+                return {
+                    ax: -dragRatio * vx,
+                    ay: -G - dragRatio * vy
+                };
+            }
+
+            // 4차 룽게-쿠타(RK4) 단일 스텝 적분
+            function rk4Step(s, h, mass, k) {
+                const a1 = computeAcceleration(s.vx, s.vy, mass, k);
+                const k1x = s.vx, k1y = s.vy, k1vx = a1.ax, k1vy = a1.ay;
+
+                const vx2 = s.vx + 0.5 * h * k1vx;
+                const vy2 = s.vy + 0.5 * h * k1vy;
+                const a2 = computeAcceleration(vx2, vy2, mass, k);
+                const k2x = vx2, k2y = vy2, k2vx = a2.ax, k2vy = a2.ay;
+
+                const vx3 = s.vx + 0.5 * h * k2vx;
+                const vy3 = s.vy + 0.5 * h * k2vy;
+                const a3 = computeAcceleration(vx3, vy3, mass, k);
+                const k3x = vx3, k3y = vy3, k3vx = a3.ax, k3vy = a3.ay;
+
+                const vx4 = s.vx + h * k3vx;
+                const vy4 = s.vy + h * k3vy;
+                const a4 = computeAcceleration(vx4, vy4, mass, k);
+                const k4x = vx4, k4y = vy4, k4vx = a4.ax, k4vy = a4.ay;
+
+                return {
+                    t: s.t + h,
+                    x: s.x + (h / 6) * (k1x + 2 * k2x + 2 * k3x + k4x),
+                    y: s.y + (h / 6) * (k1y + 2 * k2y + 2 * k3y + k4y),
+                    vx: s.vx + (h / 6) * (k1vx + 2 * k2vx + 2 * k3vx + k4vx),
+                    vy: s.vy + (h / 6) * (k1vy + 2 * k2vy + 2 * k3vy + k4vy)
+                };
+            }
+
+            // 상태 객체에 에너지 계산 필드를 붙여 반환
+            function enrichState(s, mass, e0) {
+                const yClamped = Math.max(0, s.y);
+                const vSq = s.vx * s.vx + s.vy * s.vy;
+                const ke = 0.5 * mass * vSq;
+                const pe = mass * G * yClamped;
+                const me = ke + pe;
+                return {
+                    t: s.t,
+                    x: s.x,
+                    y: yClamped,
+                    vx: s.vx,
+                    vy: s.vy,
+                    speed: Math.sqrt(vSq),
+                    ke,
+                    pe,
+                    me,
+                    loss: Math.max(0, e0 - me)
+                };
+            }
+
+            // 전체 포물선 궤적 계산
+            function simulateProjectile(v0, angleDeg, mass, dragK) {
+                const theta = (angleDeg * Math.PI) / 180;
+                const vx0 = v0 * Math.cos(theta);
+                const vy0 = v0 * Math.sin(theta);
+                const e0 = 0.5 * mass * v0 * v0;
+
+                const samples = [];    // 표/마커용: 정확한 0.1초 간격 + 착지 시점
+                const trajectory = []; // 곡선/보간용: 고해상도 연속 데이터
+
+                let maxX = 0;
+                let maxY = 0;
+                let apexPoint = null;
+
+                // [경우 1] 공기 저항 무시 -> 정확한 해석해 사용
+                if (dragK <= 0) {
+                    const tLand = (2 * vy0) / G;
+                    const tApex = vy0 / G;
+
+                    const evalExact = (t) => {
+                        const x = vx0 * t;
+                        const y = Math.max(0, vy0 * t - 0.5 * G * t * t);
+                        const vx = vx0;
+                        const vy = vy0 - G * t;
+                        return enrichState({ t, x, y, vx, vy }, mass, e0);
+                    };
+
+                    // 고해상도 곡선 데이터 (약 0.01초 간격)
+                    const steps = Math.max(80, Math.ceil(tLand / 0.01));
+                    for (let i = 0; i <= steps; i++) {
+                        const t = (tLand * i) / steps;
+                        trajectory.push(evalExact(t));
+                    }
+
+                    // 정확한 0.1초 단위 샘플링 (부동소수점 밀림 방지)
+                    const maxIdx = Math.floor(tLand * 10 + 1e-9);
+                    for (let idx = 0; idx <= maxIdx; idx++) {
+                        const t = idx / 10;
+                        samples.push({ ...evalExact(t), isLanding: false, isRegularTick: true });
+                    }
+
+                    // 마지막 착지 시점이 0.1초 배수와 떨어져 있으면 별도 추가, 겹치면 착지 플래그만 표시
+                    const lastSample = samples[samples.length - 1];
+                    if (tLand - lastSample.t > 0.004) {
+                        samples.push({ ...evalExact(tLand), isLanding: true, isRegularTick: false });
+                    } else {
+                        lastSample.t = tLand;
+                        lastSample.y = 0;
+                        lastSample.pe = 0;
+                        lastSample.ke = e0;
+                        lastSample.me = e0;
+                        lastSample.isLanding = true;
+                    }
+
+                    apexPoint = evalExact(tApex);
+                    maxX = vx0 * tLand;
+                    maxY = apexPoint.y;
+
+                    return { samples, trajectory, tLand, maxX, maxY, apexPoint, e0, hasDrag: false };
+                }
+
+                // [경우 2] 공기 저항 적용 -> RK4 수치 적분 + 이분법 착지 시점 보정
+                let cur = { t: 0, x: 0, y: 0, vx: vx0, vy: vy0 };
+                let nextSampleIdx = 0;
+                let nextTrajT = 0;
+                let prevVy = cur.vy;
+                apexPoint = enrichState(cur, mass, e0);
+
+                // 안전을 위한 최대 반복 제한
+                let guard = 0;
+                const MAX_GUARD = 40000;
+
+                while (guard++ < MAX_GUARD) {
+                    const enriched = enrichState(cur, mass, e0);
+                    if (enriched.x > maxX) maxX = enriched.x;
+                    if (enriched.y > maxY) maxY = enriched.y;
+
+                    // 고해상도 궤적 저장
+                    if (cur.t >= nextTrajT - 1e-9) {
+                        trajectory.push(enriched);
+                        nextTrajT = cur.t + 0.012;
+                    }
+
+                    // 정확한 0.1초 샘플 저장
+                    if (Math.abs(cur.t - nextSampleIdx / 10) < 1e-7) {
+                        samples.push({ ...enriched, isLanding: false, isRegularTick: true });
+                        nextSampleIdx++;
+                    }
+
+                    // 저항 계수가 큰 극단적 조건에서도 수치 안정성을 보장하는 적응 스텝
+                    const dragRate = (dragK * Math.hypot(cur.vx, cur.vy)) / mass;
+                    const baseDt = Math.min(0.004, 0.05 / Math.max(1, dragRate));
+
+                    // 다음 0.1초 샘플 지점을 정확히 밟도록 스텝 크기 조절
+                    const targetSampleT = nextSampleIdx / 10;
+                    const h = Math.min(baseDt, Math.max(1e-7, targetSampleT - cur.t));
+                    const next = rk4Step(cur, h, mass, dragK);
+
+                    // 최고점(vy 부호가 + -> - 로 전환) 정밀 보정
+                    if (prevVy > 0 && next.vy <= 0) {
+                        let lo = 0, hi = h;
+                        for (let iter = 0; iter < 12; iter++) {
+                            const mid = 0.5 * (lo + hi);
+                            const test = rk4Step(cur, mid, mass, dragK);
+                            if (test.vy > 0) lo = mid;
+                            else hi = mid;
+                        }
+                        apexPoint = enrichState(rk4Step(cur, 0.5 * (lo + hi), mass, dragK), mass, e0);
+                        if (apexPoint.y > maxY) maxY = apexPoint.y;
+                    }
+
+                    // 지면(y = 0) 통과 감지 -> 이분법으로 착지 시점 정밀 탐색
+                    if (next.y <= 0 && cur.t > 0) {
+                        let lo = 0, hi = h;
+                        for (let iter = 0; iter < 16; iter++) {
+                            const mid = 0.5 * (lo + hi);
+                            const test = rk4Step(cur, mid, mass, dragK);
+                            if (test.y > 0) lo = mid;
+                            else hi = mid;
+                        }
+                        const landRaw = rk4Step(cur, 0.5 * (lo + hi), mass, dragK);
+                        landRaw.y = 0;
+                        const landState = enrichState(landRaw, mass, e0);
+                        maxX = Math.max(maxX, landState.x);
+
+                        trajectory.push(landState);
+
+                        const lastSample = samples[samples.length - 1];
+                        if (!lastSample || landState.t - lastSample.t > 0.004) {
+                            samples.push({ ...landState, isLanding: true, isRegularTick: false });
+                        } else {
+                            lastSample.t = landState.t;
+                            lastSample.x = landState.x;
+                            lastSample.y = 0;
+                            lastSample.vx = landState.vx;
+                            lastSample.vy = landState.vy;
+                            lastSample.ke = landState.ke;
+                            lastSample.pe = 0;
+                            lastSample.me = landState.ke;
+                            lastSample.loss = landState.loss;
+                            lastSample.isLanding = true;
+                        }
+
+                        return {
+                            samples,
+                            trajectory,
+                            tLand: landState.t,
+                            maxX,
+                            maxY,
+                            apexPoint,
+                            e0,
+                            hasDrag: true
+                        };
+                    }
+
+                    prevVy = next.vy;
+                    cur = next;
+                }
+
+                // 안전 fallback 반환
+                const fallbackT = cur.t;
+                return { samples, trajectory, tLand: fallbackT, maxX, maxY, apexPoint, e0, hasDrag: true };
+            }
+
+            // 임의의 시간 t에서의 상태를 선형 보간으로 정밀 조회
+            function getStateAtTime(data, t) {
+                const traj = data.trajectory;
+                if (!traj || traj.length === 0) return null;
+                if (t <= 0) return traj[0];
+                if (t >= data.tLand) return traj[traj.length - 1];
+
+                // 이진 탐색으로 구간 찾기
+                let lo = 0, hi = traj.length - 1;
+                while (lo < hi - 1) {
+                    const mid = (lo + hi) >> 1;
+                    if (traj[mid].t <= t) lo = mid;
+                    else hi = mid;
+                }
+                const p1 = traj[lo];
+                const p2 = traj[hi];
+                const span = p2.t - p1.t;
+                const r = span > 1e-9 ? (t - p1.t) / span : 0;
+
+                const lerp = (a, b) => a + (b - a) * r;
+                const x = lerp(p1.x, p2.x);
+                const y = Math.max(0, lerp(p1.y, p2.y));
+                const vx = lerp(p1.vx, p2.vx);
+                const vy = lerp(p1.vy, p2.vy);
+                return enrichState({ t, x, y, vx, vy }, state.mass, data.e0);
+            }
+
+            // 캔버스 x좌표(미터)로부터 대응 시간 t 역탐색 (드래그 스크러빙용)
+            function getTimeAtWorldX(data, worldX) {
+                const traj = data.trajectory;
+                if (!traj || traj.length === 0) return 0;
+                if (worldX <= 0) return 0;
+                if (worldX >= data.maxX) return data.tLand;
+
+                let lo = 0, hi = traj.length - 1;
+                while (lo < hi - 1) {
+                    const mid = (lo + hi) >> 1;
+                    if (traj[mid].x <= worldX) lo = mid;
+                    else hi = mid;
+                }
+                const p1 = traj[lo];
+                const p2 = traj[hi];
+                const dx = p2.x - p1.x;
+                const r = dx > 1e-9 ? (worldX - p1.x) / dx : 0;
+                return clamp(p1.t + (p2.t - p1.t) * r, 0, data.tLand);
+            }
+
+            // =========================================================================
+            // 4. 데이터 재계산 및 전체 UI 동기화
+            // =========================================================================
+            function recomputeSimulation(resetTime = true) {
+                // 공기 저항 토글에 따라 기준 무저항 궤적도 항상 함께 계산 (캔버스 스케일 고정 및 비교용)
+                state.vacuumData = simulateProjectile(state.v0, state.angleDeg, state.mass, 0);
+                state.activeData = state.hasAirDrag
+                    ? simulateProjectile(state.v0, state.angleDeg, state.mass, state.dragK)
+                    : state.vacuumData;
+
+                // 캔버스 스케일은 무저항 궤적 기준으로 고정 -> 공기 저항 ON/OFF 시 축소 효과가 직관적으로 보임
+                state.bounds = {
+                    maxX: Math.max(1.0, state.vacuumData.maxX),
+                    maxY: Math.max(0.6, state.vacuumData.maxY)
+                };
+
+                if (resetTime) {
+                    pausePlayback();
+                    state.currentTime = 0;
+                    state.tableHighlightTime = 0;
+                } else {
+                    state.currentTime = clamp(state.currentTime, 0, state.activeData.tLand);
+                }
+
+                // 상단 요약 뱃지 업데이트
+                el.initialEnergyBadge.textContent = `초기 역학적 에너지 E₀ = ${fmt(state.activeData.e0)} J`;
+                el.summaryMaxH.textContent = fmt(state.activeData.maxY);
+                el.summaryRange.textContent = fmt(state.activeData.maxX);
+                el.summaryFlightT.textContent = fmt(state.activeData.tLand);
+
+                // 타임라인 슬라이더 범위 및 눈금 틱 업데이트
+                el.timeScrubber.max = state.activeData.tLand.toFixed(4);
+                el.timeScrubber.value = state.currentTime;
+                el.scrubberMaxLabel.textContent = `${fmt(state.activeData.tLand)} s`;
+                renderScrubberTicks();
+
+                // 공기 저항 안내 UI 갱신
+                updateEnvironmentTexts();
+
+                // 표와 그래프 갱신
+                renderTable();
+                updateAllCharts();
+                updatePlaybackButtonUI();
+
+                // 캔버스 및 HUD 즉시 그리기
+                updateTransform();
+                renderFrame();
+            }
+
+            function renderScrubberTicks() {
+                const container = el.scrubberTicks;
+                container.innerHTML = '';
+                const tLand = state.activeData.tLand;
+                if (tLand <= 0) return;
+
+                const count = Math.floor(tLand * 10 + 1e-9);
+                for (let i = 1; i <= count; i++) {
+                    const t = i / 10;
+                    if (t >= tLand - 0.01) continue;
+                    const pct = (t / tLand) * 100;
+                    const tick = document.createElement('span');
+                    tick.className = 'absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-slate-400/70';
+                    tick.style.left = `${pct}%`;
+                    container.appendChild(tick);
+                }
+            }
+
+            function updateEnvironmentTexts() {
+                if (state.hasAirDrag) {
+                    el.airResistanceStatus.textContent = '적용 (감소)';
+                    el.airResistanceStatus.className = 'text-amber-700 font-extrabold';
+                    el.dragStrengthGroup.classList.remove('hidden');
+                    el.dragStrengthGroup.classList.add('flex');
+                    el.optCompareWrap.classList.remove('hidden');
+                    el.optCompareWrap.classList.add('inline-flex');
+                    el.hudLossWrap.classList.remove('hidden');
+                    el.hudLossWrap.classList.add('inline-flex');
+                    el.legendInitialE.classList.remove('hidden');
+                    el.legendInitialE.classList.add('inline-flex');
+                    el.simEnvLabel.textContent = `현실적 포물선 운동 (공기 저항 적용, k = ${state.dragK})`;
+                    el.graphInsightText.textContent = '공기 저항이 작용하면 역학적 에너지 일부가 열에너지로 전환되어 보라색 점선이 우하향하며, 초기 에너지(E₀)와의 간격이 곧 손실 에너지입니다.';
+                    el.sampleConclusionText.innerHTML = '포물선 운동을 하는 물체가 올라갈 때는 운동 에너지가 위치 에너지로, 내려올 때는 위치 에너지가 운동 에너지로 전환됩니다. 하지만 <strong>공기 저항이 작용하면 마찰에 의해 역학적 에너지의 일부가 열에너지 등으로 전환되므로, 역학적 에너지는 보존되지 않고 시간이 지남에 따라 점차 감소합니다.</strong>';
+                } else {
+                    el.airResistanceStatus.textContent = '무시 (보존)';
+                    el.airResistanceStatus.className = 'text-slate-500';
+                    el.dragStrengthGroup.classList.add('hidden');
+                    el.dragStrengthGroup.classList.remove('flex');
+                    el.optCompareWrap.classList.add('hidden');
+                    el.optCompareWrap.classList.remove('inline-flex');
+                    el.hudLossWrap.classList.add('hidden');
+                    el.hudLossWrap.classList.remove('inline-flex');
+                    el.legendInitialE.classList.add('hidden');
+                    el.legendInitialE.classList.remove('inline-flex');
+                    el.simEnvLabel.textContent = '이상적 포물선 운동 (공기 저항 무시)';
+                    el.graphInsightText.textContent = '공기 저항이 없을 때는 최고점에서도 수평 속력(vₓ) 덕분에 Eₖ > 0이며, Eₖ + Eₚ는 수평선으로 항상 일정합니다.';
+                    el.sampleConclusionText.innerHTML = '포물선 운동을 하는 물체가 올라갈 때는 운동 에너지가 감소하고 위치 에너지가 증가하며, 내려올 때는 반대로 위치 에너지가 감소하고 운동 에너지가 증가합니다. <strong>공기 저항이 무시될 때 운동 에너지와 위치 에너지의 합인 역학적 에너지는 시간에 관계없이 항상 일정하게 보존됩니다.</strong>';
+                }
+            }
+
+            // =========================================================================
+            // 5. 고해상도 시뮬레이션 캔버스 렌더링
+            // =========================================================================
+            function resizeCanvas() {
+                const parent = simCanvas.parentElement;
+                if (!parent) return;
+                const dpr = window.devicePixelRatio || 1;
+                canvasCssW = parent.clientWidth;
+                canvasCssH = parent.clientHeight;
+                simCanvas.width = Math.max(1, Math.floor(canvasCssW * dpr));
+                simCanvas.height = Math.max(1, Math.floor(canvasCssH * dpr));
+                simCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                updateTransform();
+                renderFrame();
+            }
+
+            function updateTransform() {
+                if (!state.bounds || canvasCssW <= 0 || canvasCssH <= 0) return;
+
+                const padLeft = canvasCssW < 450 ? 40 : 52;
+                const padRight = canvasCssW < 450 ? 22 : 34;
+                const padTop = 36;
+                const padBottom = canvasCssW < 450 ? 38 : 44;
+
+                const availW = Math.max(50, canvasCssW - padLeft - padRight);
+                const availH = Math.max(50, canvasCssH - padTop - padBottom);
+
+                // 가로·세로 축 비율을 1:1로 유지하여 실제 발사 각도와 궤적 왜곡 방지
+                const scaleX = availW / (state.bounds.maxX * 1.08);
+                const scaleY = availH / (state.bounds.maxY * 1.18);
+                const scale = Math.min(scaleX, scaleY);
+
+                viewTransform = {
+                    scale,
+                    offsetX: padLeft,
+                    offsetY: canvasCssH - padBottom,
+                    padLeft,
+                    padRight,
+                    padTop,
+                    padBottom
+                };
+            }
+
+            function worldToPx(wx, wy) {
+                return {
+                    x: viewTransform.offsetX + wx * viewTransform.scale,
+                    y: viewTransform.offsetY - wy * viewTransform.scale
+                };
+            }
+
+            function pxToWorldX(px) {
+                return (px - viewTransform.offsetX) / viewTransform.scale;
+            }
+
+            // 모눈종이 배경 및 축 눈금 그리기
+            function drawLabBackdrop() {
+                const ctx = simCtx;
+                const w = canvasCssW;
+                const h = canvasCssH;
+                const { scale, offsetX, offsetY, padRight, padTop } = viewTransform;
+
+                // 깔끔한 모눈종이 판 배경
+                ctx.fillStyle = '#fcfdff';
+                ctx.fillRect(0, 0, w, h);
+
+                const worldWidth = (w - offsetX - padRight * 0.3) / scale;
+                const worldHeight = (offsetY - padTop * 0.3) / scale;
+                const majorStep = getNiceGridStep(Math.max(worldWidth, worldHeight), 7);
+                const minorStep = majorStep / 5;
+
+                // 보조 모눈선 (아주 연함)
+                ctx.strokeStyle = '#eef2f6';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                for (let mx = minorStep; mx <= worldWidth; mx += minorStep) {
+                    const px = offsetX + mx * scale;
+                    ctx.moveTo(px, offsetY);
+                    ctx.lineTo(px, padTop * 0.4);
+                }
+                for (let my = minorStep; my <= worldHeight; my += minorStep) {
+                    const py = offsetY - my * scale;
+                    ctx.moveTo(offsetX, py);
+                    ctx.lineTo(w - padRight * 0.3, py);
+                }
+                ctx.stroke();
+
+                // 주 모눈선
+                ctx.strokeStyle = '#dbe3ee';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                for (let mx = 0; mx <= worldWidth + 1e-6; mx += majorStep) {
+                    const px = offsetX + mx * scale;
+                    ctx.moveTo(px, offsetY);
+                    ctx.lineTo(px, padTop * 0.4);
+                }
+                for (let my = 0; my <= worldHeight + 1e-6; my += majorStep) {
+                    const py = offsetY - my * scale;
+                    ctx.moveTo(offsetX, py);
+                    ctx.lineTo(w - padRight * 0.3, py);
+                }
+                ctx.stroke();
+
+                // 실험대(지면) 영역
+                const groundGrad = ctx.createLinearGradient(0, offsetY, 0, h);
+                groundGrad.addColorStop(0, '#e2e8f0');
+                groundGrad.addColorStop(1, '#cbd5e1');
+                ctx.fillStyle = groundGrad;
+                ctx.fillRect(0, offsetY, w, h - offsetY);
+
+                // 지면 빗금 패턴 (미세 질감)
+                ctx.strokeStyle = 'rgba(100, 116, 139, 0.16)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                for (let sx = -20; sx < w + 40; sx += 14) {
+                    ctx.moveTo(sx, offsetY);
+                    ctx.lineTo(sx - 12, h);
+                }
+                ctx.stroke();
+
+                // X축 (지면) & Y축 (기준선)
+                ctx.strokeStyle = '#475569';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(offsetX, padTop * 0.35);
+                ctx.lineTo(offsetX, offsetY);
+                ctx.lineTo(w - padRight * 0.3, offsetY);
+                ctx.stroke();
+
+                // 축 숫자 눈금 라벨
+                const decimals = majorStep < 0.2 ? 2 : (majorStep < 1 ? 1 : 0);
+                ctx.fillStyle = '#475569';
+                ctx.font = '600 10px "JetBrains Mono", monospace';
+
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'top';
+                for (let mx = 0; mx <= worldWidth + 1e-6; mx += majorStep) {
+                    const px = offsetX + mx * scale;
+                    ctx.fillText(mx.toFixed(decimals), px, offsetY + 6);
+                }
+                ctx.fillStyle = '#334155';
+                ctx.font = '700 11px "Pretendard", sans-serif';
+                ctx.fillText('수평 위치 x (m)', offsetX + (w - offsetX - padRight) * 0.5, offsetY + 21);
+
+                ctx.fillStyle = '#475569';
+                ctx.font = '600 10px "JetBrains Mono", monospace';
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                for (let my = majorStep; my <= worldHeight + 1e-6; my += majorStep) {
+                    const py = offsetY - my * scale;
+                    ctx.fillText(my.toFixed(decimals), offsetX - 7, py);
+                }
+                ctx.save();
+                ctx.translate(14, offsetY * 0.5);
+                ctx.rotate(-Math.PI / 2);
+                ctx.fillStyle = '#334155';
+                ctx.font = '700 11px "Pretendard", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('높이 y (m)', 0, 0);
+                ctx.restore();
+
+                // 스마트폰 카메라 레코딩 프레임 모서리 장식 (활동지 연계 느낌)
+                const m = 10, l = 14;
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(m, m + l); ctx.lineTo(m, m); ctx.lineTo(m + l, m);
+                ctx.moveTo(w - m - l, m); ctx.lineTo(w - m, m); ctx.lineTo(w - m, m + l);
+                ctx.stroke();
+            }
+
+            // 벡터 화살표 그리기 헬퍼
+            function drawArrow(ctx, x1, y1, x2, y2, color, width = 2.5, label = '') {
+                const dx = x2 - x1;
+                const dy = y2 - y1;
+                const len = Math.hypot(dx, dy);
+                if (len < 4) return;
+
+                const angle = Math.atan2(dy, dx);
+                const headLen = Math.min(10, Math.max(6, len * 0.28));
+
+                ctx.save();
+                ctx.strokeStyle = color;
+                ctx.fillStyle = color;
+                ctx.lineWidth = width;
+                ctx.lineCap = 'round';
+
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2 - headLen * 0.65 * Math.cos(angle), y2 - headLen * 0.65 * Math.sin(angle));
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(x2, y2);
+                ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+                ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+                ctx.closePath();
+                ctx.fill();
+
+                if (label) {
+                    ctx.font = '700 10.5px "Inter", "Pretendard", sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    const lx = x2 + Math.cos(angle) * 11;
+                    const ly = y2 + Math.sin(angle) * 11;
+                    // 가독성을 위한 얇은 흰 외곽선
+                    ctx.lineWidth = 3;
+                    ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+                    ctx.strokeText(label, lx, ly);
+                    ctx.fillText(label, lx, ly);
+                }
+                ctx.restore();
+            }
+
+            // 테니스공(활동지 사진 속 연두색 공) 사실적 벡터 렌더링
+            function drawTennisBall(ctx, px, py, radius, alpha = 1, isGhost = false) {
+                ctx.save();
+                ctx.globalAlpha = alpha;
+
+                if (!isGhost) {
+                    // 선명한 라디얼 그라데이션 (광택 및 입체감)
+                    const grad = ctx.createRadialGradient(
+                        px - radius * 0.35, py - radius * 0.35, radius * 0.1,
+                        px, py, radius
+                    );
+                    grad.addColorStop(0, '#ecfccb');
+                    grad.addColorStop(0.45, '#bef264');
+                    grad.addColorStop(1, '#4d7c0f');
+                    ctx.fillStyle = grad;
+                } else {
+                    ctx.fillStyle = '#a3e635';
+                }
+
+                ctx.beginPath();
+                ctx.arc(px, py, radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 흰색 테니스공 곡선 솔기
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(px, py, radius - 0.5, 0, Math.PI * 2);
+                ctx.clip();
+                ctx.strokeStyle = isGhost ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.85)';
+                ctx.lineWidth = Math.max(1, radius * 0.14);
+                ctx.beginPath();
+                ctx.arc(px - radius * 0.85, py, radius * 0.8, -0.8, 0.8);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(px + radius * 0.85, py, radius * 0.8, Math.PI - 0.8, Math.PI + 0.8);
+                ctx.stroke();
+                ctx.restore();
+
+                // 테두리
+                ctx.strokeStyle = isGhost ? '#4d7c0f' : '#365314';
+                ctx.lineWidth = isGhost ? 1 : 1.4;
+                ctx.beginPath();
+                ctx.arc(px, py, radius, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            // 메인 프레임 렌더링
+            function renderFrame() {
+                if (!state.activeData || canvasCssW <= 0) return;
+                const ctx = simCtx;
+                const data = state.activeData;
+                const tNow = state.currentTime;
+                const cur = getStateAtTime(data, tNow);
+                const ballR = Math.max(8, Math.min(13, canvasCssW * 0.018));
+
+                drawLabBackdrop();
+
+                // 1. 비교용 무저항 궤적 (공기 저항 ON & 옵션 ON일 때)
+                if (state.hasAirDrag && state.showCompare && state.vacuumData) {
+                    ctx.save();
+                    ctx.setLineDash([6, 5]);
+                    ctx.strokeStyle = 'rgba(100, 116, 139, 0.55)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    state.vacuumData.trajectory.forEach((p, idx) => {
+                        const pt = worldToPx(p.x, p.y);
+                        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+                        else ctx.lineTo(pt.x, pt.y);
+                    });
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    // 비교 라벨
+                    const va = state.vacuumData.apexPoint;
+                    const vaPt = worldToPx(va.x, va.y);
+                    ctx.font = '600 10px "Pretendard", sans-serif';
+                    ctx.fillStyle = '#64748b';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('공기 저항 무시 궤적', vaPt.x, Math.max(18, vaPt.y - 12));
+                    ctx.restore();
+                }
+
+                // 2. 전체 예정 궤적 미리보기 (아주 연한 점선)
+                ctx.save();
+                ctx.setLineDash([4, 4]);
+                ctx.strokeStyle = 'rgba(37, 99, 235, 0.25)';
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                data.trajectory.forEach((p, idx) => {
+                    const pt = worldToPx(p.x, p.y);
+                    if (idx === 0) ctx.moveTo(pt.x, pt.y);
+                    else ctx.lineTo(pt.x, pt.y);
+                });
+                ctx.stroke();
+                ctx.restore();
+
+                // 3. 진행 완료된 궤적 실선 (현재 시점 tNow까지)
+                if (tNow > 0) {
+                    ctx.save();
+                    ctx.strokeStyle = state.hasAirDrag ? '#d97706' : '#2563eb';
+                    ctx.lineWidth = 2.8;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    let started = false;
+                    for (let i = 0; i < data.trajectory.length; i++) {
+                        const p = data.trajectory[i];
+                        if (p.t > tNow) break;
+                        const pt = worldToPx(p.x, p.y);
+                        if (!started) { ctx.moveTo(pt.x, pt.y); started = true; }
+                        else ctx.lineTo(pt.x, pt.y);
+                    }
+                    const curPt = worldToPx(cur.x, cur.y);
+                    ctx.lineTo(curPt.x, curPt.y);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // 4. 발사 각도 호 표시 (시작 직후 또는 대기 시)
+                const origin = worldToPx(0, 0);
+                if (tNow < 0.02) {
+                    const arcR = 34;
+                    const thetaRad = (state.angleDeg * Math.PI) / 180;
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(37, 99, 235, 0.7)';
+                    ctx.fillStyle = 'rgba(37, 99, 235, 0.1)';
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    ctx.moveTo(origin.x, origin.y);
+                    ctx.arc(origin.x, origin.y, arcR, -thetaRad, 0);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.font = '700 10.5px "JetBrains Mono", monospace';
+                    ctx.fillStyle = '#1d4ed8';
+                    ctx.textAlign = 'left';
+                    ctx.fillText(`${state.angleDeg}°`, origin.x + arcR + 4, origin.y - 8);
+                    ctx.restore();
+                }
+
+                // 5. 최고점 안내선 (도달했거나 지나쳤을 때 표시)
+                if (data.apexPoint && tNow >= data.apexPoint.t - 0.005) {
+                    const ap = worldToPx(data.apexPoint.x, data.apexPoint.y);
+                    ctx.save();
+                    ctx.setLineDash([3, 3]);
+                    ctx.strokeStyle = 'rgba(5, 150, 105, 0.65)';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.moveTo(ap.x, ap.y);
+                    ctx.lineTo(ap.x, viewTransform.offsetY);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    ctx.fillStyle = '#059669';
+                    ctx.beginPath();
+                    ctx.arc(ap.x, ap.y, 3.5, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    const badgeText = `최고점 H = ${fmt(data.apexPoint.y)}m`;
+                    ctx.font = '700 10.5px "Pretendard", sans-serif';
+                    const tw = ctx.measureText(badgeText).width + 12;
+                    const bx = clamp(ap.x - tw / 2, viewTransform.offsetX + 4, canvasCssW - tw - 6);
+                    const by = Math.max(8, ap.y - 26);
+                    ctx.fillStyle = 'rgba(236, 253, 245, 0.94)';
+                    ctx.strokeStyle = '#6ee7b7';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.roundRect(bx, by, tw, 19, 6);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = '#065f46';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(badgeText, bx + tw / 2, by + 9.5);
+                    ctx.restore();
+                }
+
+                // 6. 다중섬광(0.1초 간격) 잔상 공 그리기
+                if (state.showStrobe) {
+                    data.samples.forEach((s) => {
+                        if (s.t > tNow + 1e-6) return;
+                        if (Math.abs(s.t - tNow) < 0.015) return; // 현재 공과 겹치면 생략
+                        const pt = worldToPx(s.x, s.y);
+                        const alpha = s.isLanding ? 0.45 : 0.34;
+                        drawTennisBall(ctx, pt.x, pt.y, ballR * 0.85, alpha, true);
+
+                        // 0.1초 단위 라벨
+                        if (s.isRegularTick && s.t > 0) {
+                            ctx.save();
+                            ctx.font = '600 9.5px "JetBrains Mono", monospace';
+                            ctx.fillStyle = '#334155';
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'bottom';
+                            ctx.fillText(`${s.t.toFixed(1)}s`, pt.x, pt.y - ballR - 1);
+                            ctx.restore();
+                        }
+                    });
+                }
+
+                // 7. 지면 그림자 (공 높이에 따라 연하고 넓어짐)
+                const curPt = worldToPx(cur.x, cur.y);
+                const heightRatio = clamp(cur.y / Math.max(0.5, state.bounds.maxY), 0, 1);
+                ctx.save();
+                ctx.fillStyle = `rgba(15, 23, 42, ${0.28 * (1 - heightRatio * 0.65)})`;
+                ctx.beginPath();
+                ctx.ellipse(curPt.x, viewTransform.offsetY + 1, ballR * (1 + heightRatio * 0.45), 3.5, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+
+                // 8. 현재 위치 수직/수평 점선 투영
+                if (cur.y > 0.02 || cur.x > 0.02) {
+                    ctx.save();
+                    ctx.setLineDash([2, 3]);
+                    ctx.strokeStyle = 'rgba(100, 116, 139, 0.45)';
+                    ctx.lineWidth = 1.2;
+                    ctx.beginPath();
+                    ctx.moveTo(curPt.x, curPt.y);
+                    ctx.lineTo(curPt.x, viewTransform.offsetY);
+                    ctx.moveTo(curPt.x, curPt.y);
+                    ctx.lineTo(viewTransform.offsetX, curPt.y);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // 9. 실시간 속도 벡터 화살표 (vx, vy, v)
+                if (state.showVectors) {
+                    // 발사 속력에 비례하는 보기 좋은 벡터 길이 스케일
+                    const vecPxPerMs = clamp(canvasCssW / (Math.max(6, state.v0) * 8.5), 2.5, 8.5);
+                    const vxEnd = curPt.x + cur.vx * vecPxPerMs;
+                    const vyEnd = curPt.y - cur.vy * vecPxPerMs;
+                    // 수평 성분 vx (청록)
+                    drawArrow(ctx, curPt.x, curPt.y, vxEnd, curPt.y, '#0d9488', 2.4, 'vₓ');
+                    // 연직 성분 vy (장미/빨강)
+                    if (Math.abs(cur.vy) > 0.15) {
+                        drawArrow(ctx, curPt.x, curPt.y, curPt.x, vyEnd, '#e11d48', 2.4, 'vᵧ');
+                    }
+                    // 합속도 벡터 v (파랑)
+                    drawArrow(ctx, curPt.x, curPt.y, vxEnd, vyEnd, '#1d4ed8', 2.8, 'v');
+                }
+
+                // 10. 착지 순간 파문 및 핀 표시
+                if (tNow >= data.tLand - 0.005) {
+                    const lp = worldToPx(data.maxX, 0);
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(234, 88, 12, 0.6)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.ellipse(lp.x, lp.y, ballR * 1.9, 5, 0, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    ctx.font = '700 10.5px "JetBrains Mono", monospace';
+                    ctx.fillStyle = '#c2410c';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(`착지 ${fmt(data.tLand)}s`, lp.x, lp.y - ballR - 14);
+                    ctx.restore();
+                }
+
+                // 11. 메인 테니스공 렌더링
+                drawTennisBall(ctx, curPt.x, curPt.y, ballR, 1, false);
+
+                // HUD 숫자, 에너지 막대, 슬라이더, 그래프 커서 동기화
+                updateHUD(cur);
+            }
+
+            // 실시간 숫자 계측치 및 에너지 누적 막대 업데이트
+            function updateHUD(cur) {
+                const e0 = state.activeData.e0;
+                el.hudT.textContent = `${fmt(cur.t)} s`;
+                el.hudX.textContent = `${fmt(cur.x)} m`;
+                el.hudY.textContent = `${fmt(cur.y)} m`;
+                el.hudVx.textContent = `${fmt(cur.vx)} m/s`;
+                el.hudVy.textContent = `${fmt(cur.vy)} m/s`;
+
+                el.hudEk.textContent = fmt(cur.ke);
+                el.hudEp.textContent = fmt(cur.pe);
+                el.hudMe.textContent = fmt(cur.me);
+                el.hudLoss.textContent = fmt(cur.loss);
+
+                const pEk = e0 > 0 ? clamp((cur.ke / e0) * 100, 0, 100) : 0;
+                const pEp = e0 > 0 ? clamp((cur.pe / e0) * 100, 0, 100) : 0;
+                const pLoss = e0 > 0 ? clamp(100 - pEk - pEp, 0, 100) : 0;
+
+                el.barEk.style.width = `${pEk}%`;
+                el.barEp.style.width = `${pEp}%`;
+                el.barLoss.style.width = state.hasAirDrag ? `${pLoss}%` : '0%';
+
+                el.timeScrubber.value = cur.t;
+
+                // 그래프 커서 고속 재그리기 (전체 재계산 없이 afterDraw 플러그인만 갱신)
+                redrawChartCursors();
+
+                // 표에서 가장 가까운 시간 열 강조 업데이트
+                syncTableHighlight(cur.t);
+            }
+
+            // =========================================================================
+            // 6. Chart.js 커스텀 플러그인 및 그래프 초기화 / 업데이트
+            // =========================================================================
+            // 1) 착지 시점 수직 점선 + 현재 재생 시간 커서 라인 + 교차점 점 표시 플러그인
+            const physicsCursorPlugin = {
+                id: 'physicsCursorPlugin',
+                afterDatasetsDraw(chart) {
+                    if (!state.activeData) return;
+                    const { ctx, chartArea, scales } = chart;
+                    if (!chartArea || !scales.x || !scales.y) return;
+
+                    const tLand = state.activeData.tLand;
+                    const tNow = state.currentTime;
+
+                    ctx.save();
+                    // 착지 시점(tLand) 마커 선 (주황색 점선)
+                    const xLand = scales.x.getPixelForValue(tLand);
+                    if (xLand >= chartArea.left && xLand <= chartArea.right) {
+                        ctx.beginPath();
+                        ctx.setLineDash([4, 4]);
+                        ctx.strokeStyle = 'rgba(234, 88, 12, 0.55)';
+                        ctx.lineWidth = 1.5;
+                        ctx.moveTo(xLand, chartArea.top);
+                        ctx.lineTo(xLand, chartArea.bottom);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+
+                        // 통합 차트에만 상단 라벨 표시 (공간 여유)
+                        if (chart.canvas.id === 'combinedChart') {
+                            ctx.font = '700 10px "JetBrains Mono", monospace';
+                            ctx.fillStyle = '#c2410c';
+                            ctx.textAlign = xLand > chartArea.right - 56 ? 'right' : 'left';
+                            const labelX = xLand > chartArea.right - 56 ? xLand - 4 : xLand + 4;
+                            ctx.fillText(`착지 ${fmt(tLand)}s`, labelX, chartArea.top + 11);
+                        }
+                    }
+
+                    // 현재 재생 시점 커서 수직선
+                    const xNow = scales.x.getPixelForValue(tNow);
+                    if (xNow >= chartArea.left - 1 && xNow <= chartArea.right + 1) {
+                        ctx.beginPath();
+                        ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+                        ctx.lineWidth = 1.5;
+                        ctx.moveTo(xNow, chartArea.top);
+                        ctx.lineTo(xNow, chartArea.bottom);
+                        ctx.stroke();
+
+                        // 교차하는 에너지 값 위치에 강조 원 그리기
+                        const cur = getStateAtTime(state.activeData, tNow);
+                        if (cur) {
+                            const markers = [];
+                            if (chart.canvas.id === 'combinedChart') {
+                                markers.push({ yVal: cur.ke, color: '#2563eb' });
+                                markers.push({ yVal: cur.pe, color: '#10b981' });
+                                markers.push({ yVal: cur.me, color: '#7c3aed' });
+                            } else if (chart.canvas.id === 'keChart') {
+                                markers.push({ yVal: cur.ke, color: '#2563eb' });
+                            } else if (chart.canvas.id === 'peChart') {
+                                markers.push({ yVal: cur.pe, color: '#10b981' });
+                            } else if (chart.canvas.id === 'meChart') {
+                                markers.push({ yVal: cur.me, color: '#7c3aed' });
+                            }
+
+                            markers.forEach((m) => {
+                                const yPx = scales.y.getPixelForValue(m.yVal);
+                                if (yPx >= chartArea.top - 4 && yPx <= chartArea.bottom + 4) {
+                                    ctx.beginPath();
+                                    ctx.fillStyle = m.color;
+                                    ctx.strokeStyle = '#ffffff';
+                                    ctx.lineWidth = 2;
+                                    ctx.arc(xNow, yPx, 5, 0, Math.PI * 2);
+                                    ctx.fill();
+                                    ctx.stroke();
+                                }
+                            });
+                        }
+                    }
+                    ctx.restore();
+                }
+            };
+
+            // 공통 선형 시간축 옵션 생성기
+            function makeLinearTimeAxis(tLand, showTitle = true) {
+                // 0.1초 간격 눈금을 정확히 유지하고, 비행 시간이 매우 길 때만 0.2/0.5초 간격으로 라벨 겹침 방지
+                const axisMax = Math.max(0.1, Math.ceil(tLand * 10) / 10);
+                let step = 0.1;
+                if (axisMax > 3.2) step = 0.5;
+                else if (axisMax > 1.8) step = 0.2;
+
+                return {
+                    type: 'linear',
+                    min: 0,
+                    max: axisMax,
+                    title: showTitle ? { display: true, text: '시간 (초)', font: { size: 12, weight: 'bold' }, color: '#334155' } : { display: false },
+                    grid: {
+                        color: (ctx) => {
+                            if (!ctx.tick) return '#e2e8f0';
+                            const v = ctx.tick.value;
+                            return Math.abs(v - Math.round(v * 2) / 2) < 1e-6 ? '#cbd5e1' : '#e2e8f0';
+                        }
+                    },
+                    ticks: {
+                        stepSize: step,
+                        font: { family: 'JetBrains Mono', size: 10 },
+                        color: '#475569',
+                        callback: (value) => Number(value).toFixed(1)
+                    }
+                };
+            }
+
+            // 개별/통합 공통 툴팁 옵션
+            function makeEnergyTooltip() {
+                return {
+                    mode: 'nearest',
+                    axis: 'x',
+                    intersect: false,
+                    backgroundColor: 'rgba(15, 23, 42, 0.92)',
+                    titleFont: { family: 'JetBrains Mono', size: 11 },
+                    bodyFont: { family: 'Pretendard', size: 12 },
+                    padding: 10,
+                    cornerRadius: 8,
+                    callbacks: {
+                        title: (items) => {
+                            if (!items.length) return '';
+                            return `시간 t = ${items[0].parsed.x.toFixed(2)} 초`;
+                        },
+                        label: (ctx) => {
+                            if (ctx.dataset.hideInTooltip) return null;
+                            return ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2)} J`;
+                        }
+                    }
+                };
+            }
+
+            function initCharts() {
+                // 통합 그래프
+                combinedChart = new Chart(document.getElementById('combinedChart').getContext('2d'), {
+                    type: 'line',
+                    data: { datasets: [] },
+                    plugins: [physicsCursorPlugin],
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        animation: false,
+                        interaction: { mode: 'nearest', axis: 'x', intersect: false },
+                        scales: {
+                            x: makeLinearTimeAxis(1.3, true),
+                            y: {
+                                min: 0,
+                                max: 6,
+                                title: { display: true, text: '에너지 (J)', font: { size: 12, weight: 'bold' }, color: '#334155' },
+                                grid: { color: '#e2e8f0' },
+                                ticks: { font: { family: 'JetBrains Mono', size: 10 }, color: '#475569' }
+                            }
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: makeEnergyTooltip()
+                        }
+                    }
+                });
+
+                // 개별 3종 그래프 생성 유틸
+                const createSingleChart = (canvasId, showXTitle) => {
+                    return new Chart(document.getElementById(canvasId).getContext('2d'), {
+                        type: 'line',
+                        data: { datasets: [] },
+                        plugins: [physicsCursorPlugin],
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            animation: false,
+                            scales: {
+                                x: makeLinearTimeAxis(1.3, showXTitle),
+                                y: {
+                                    min: 0,
+                                    max: 6,
+                                    grid: { color: '#e2e8f0' },
+                                    ticks: { maxTicksLimit: 5, font: { family: 'JetBrains Mono', size: 10 }, color: '#475569' }
+                                }
+                            },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: makeEnergyTooltip()
+                            }
+                        }
+                    });
+                };
+
+                keChart = createSingleChart('keChart', false);
+                peChart = createSingleChart('peChart', false);
+                meChart = createSingleChart('meChart', true);
+            }
+
+            // 곡선(고해상도 물리 데이터 -> 왜곡 없는 정확한 곡선) + 점(0.1초 & 착지 시점) 이중 데이터셋 생성
+            function buildCurveAndPoints(label, color, key, dashed = false) {
+                const curvePts = state.activeData.trajectory.map((d) => ({ x: d.t, y: d[key] }));
+                const samplePts = state.activeData.samples.map((d) => ({ x: d.t, y: d[key] }));
+
+                return [
+                    {
+                        label,
+                        data: curvePts,
+                        borderColor: color,
+                        backgroundColor: color,
+                        borderWidth: dashed ? 2.5 : 2.2,
+                        borderDash: dashed ? [6, 4] : [],
+                        pointRadius: 0,
+                        pointHoverRadius: 4,
+                        tension: 0, // 곡선 오버슈트 방지를 위해 실제 고해상도 점으로 직선 연결
+                        fill: false
+                    },
+                    {
+                        label: `${label} (측정점)`,
+                        data: samplePts,
+                        borderColor: 'transparent',
+                        backgroundColor: color,
+                        pointBorderColor: '#ffffff',
+                        pointBorderWidth: 1.5,
+                        pointRadius: (ctx) => {
+                            const s = state.activeData.samples[ctx.dataIndex];
+                            return s && s.isLanding ? 5.5 : 3.8;
+                        },
+                        pointStyle: (ctx) => {
+                            const s = state.activeData.samples[ctx.dataIndex];
+                            return s && s.isLanding ? 'rectRot' : 'circle';
+                        },
+                        showLine: false,
+                        hideInTooltip: true
+                    }
+                ];
+            }
+
+            function updateAllCharts() {
+                if (!combinedChart || !state.activeData) return;
+
+                const tLand = state.activeData.tLand;
+                const yMax = getNiceMaxEnergy(state.activeData.e0);
+                const axisMax = Math.max(0.1, Math.ceil(tLand * 10) / 10);
+
+                // 초기 에너지 E0 기준점선 (공기 저항 적용 시 감소량 비교용)
+                const refLine = state.hasAirDrag ? [{
+                    label: '초기 역학적 에너지 E₀',
+                    data: [{ x: 0, y: state.activeData.e0 }, { x: axisMax, y: state.activeData.e0 }],
+                    borderColor: '#94a3b8',
+                    borderWidth: 1.6,
+                    borderDash: [3, 4],
+                    pointRadius: 0,
+                    tension: 0,
+                    hideInTooltip: false
+                }] : [];
+
+                // 통합 차트 업데이트
+                combinedChart.data.datasets = [
+                    ...refLine,
+                    ...buildCurveAndPoints('운동 에너지', '#2563eb', 'ke', false),
+                    ...buildCurveAndPoints('위치 에너지', '#10b981', 'pe', false),
+                    ...buildCurveAndPoints('역학적 에너지', '#7c3aed', 'me', true)
+                ];
+                combinedChart.options.scales.x = makeLinearTimeAxis(tLand, true);
+                combinedChart.options.scales.y.max = yMax;
+                combinedChart.update('none');
+
+                // 개별 3종 차트 업데이트 (동일한 X/Y 스케일 적용 -> 수직으로 비교 가능)
+                const updateSingle = (chart, label, color, key, dashed, showXTitle, includeRef) => {
+                    chart.data.datasets = [
+                        ...(includeRef ? refLine : []),
+                        ...buildCurveAndPoints(label, color, key, dashed)
+                    ];
+                    chart.options.scales.x = makeLinearTimeAxis(tLand, showXTitle);
+                    chart.options.scales.y.max = yMax;
+                    chart.update('none');
+                };
+
+                updateSingle(keChart, '운동 에너지', '#2563eb', 'ke', false, false, false);
+                updateSingle(peChart, '위치 에너지', '#10b981', 'pe', false, false, false);
+                updateSingle(meChart, '역학적 에너지', '#7c3aed', 'me', true, true, true);
+            }
+
+            function redrawChartCursors() {
+                if (state.chartMode === 'combined' && combinedChart) {
+                    combinedChart.draw();
+                } else if (state.chartMode === 'separate') {
+                    if (keChart) keChart.draw();
+                    if (peChart) peChart.draw();
+                    if (meChart) meChart.draw();
+                }
+            }
+
+            // =========================================================================
+            // 7. 활동지 양식 측정 결과 표 렌더링 및 클립보드/CSV 내보내기
+            // =========================================================================
+            function renderTable() {
+                const samples = state.activeData.samples;
+                const theadCells = samples.map((s, idx) => {
+                    const label = s.isLanding ? `${fmt(s.t)}<span class="block text-[9px] text-orange-600 font-bold">착지</span>` : fmt(s.t);
+                    const bgClass = s.isLanding ? 'bg-orange-50 text-orange-900' : 'bg-slate-100 text-slate-700';
+                    return `<th data-idx="${idx}" data-time="${s.t}" class="col-clickable px-3 py-2.5 border-b border-l border-slate-200 whitespace-nowrap ${bgClass}">${label}</th>`;
+                }).join('');
+
+                const makeRow = (titleHtml, key, rowBg, textColor = 'text-slate-700') => {
+                    const cells = samples.map((s, idx) => {
+                        const val = fmt(s[key]);
+                        const landTint = s.isLanding ? 'bg-orange-50/40' : '';
+                        return `<td data-idx="${idx}" class="col-clickable px-3 py-2 border-b border-l border-slate-200 whitespace-nowrap ${landTint} ${textColor}">${val}</td>`;
+                    }).join('');
+                    return `<tr class="${rowBg}"><td class="sticky-col px-3.5 py-2 border-b border-slate-200 text-left font-sans text-xs sm:text-[13px] font-bold whitespace-nowrap ${rowBg} ${textColor}">${titleHtml}</td>${cells}</tr>`;
+                };
+
+                let rows = '';
+                rows += makeRow('수평 위치 x (m)', 'x', 'bg-white', 'text-slate-700');
+                rows += makeRow('수평 속력 v<sub>x</sub> (m/s)', 'vx', 'bg-white', 'text-teal-700');
+                rows += makeRow('연직 위치 y (m)', 'y', 'bg-white', 'text-slate-700');
+                rows += makeRow('연직 속도 v<sub>y</sub> (m/s)', 'vy', 'bg-white', 'text-rose-700');
+                rows += makeRow('운동 에너지 E<sub>k</sub> (J)', 'ke', 'bg-blue-50/80', 'text-blue-800 font-semibold');
+                rows += makeRow('위치 에너지 E<sub>p</sub> (J)', 'pe', 'bg-emerald-50/80', 'text-emerald-800 font-semibold');
+                rows += makeRow('역학적 에너지 E (J)', 'me', 'bg-purple-50', 'text-purple-900 font-bold');
+                if (state.hasAirDrag) {
+                    rows += makeRow('손실(열) 에너지 Q (J)', 'loss', 'bg-amber-50/80', 'text-amber-800 font-semibold');
+                }
+
+                el.dataTable.innerHTML = `
+                    <thead>
+                        <tr>
+                            <th class="sticky-col bg-slate-200 text-slate-800 px-3.5 py-2.5 border-b border-slate-300 text-left font-sans text-xs sm:text-[13px] font-bold whitespace-nowrap">
+                                구분 \\ 시간 (s)
+                            </th>
+                            ${theadCells}
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                `;
+
+                // 표 셀 클릭 시 해당 시점으로 즉시 점프
+                el.dataTable.querySelectorAll('[data-idx]').forEach((cell) => {
+                    cell.addEventListener('click', () => {
+                        const idx = parseInt(cell.getAttribute('data-idx'), 10);
+                        const target = state.activeData.samples[idx];
+                        if (!target) return;
+                        pausePlayback();
+                        state.currentTime = target.t;
+                        renderFrame();
+                    });
+                });
+
+                syncTableHighlight(state.currentTime);
+            }
+
+            // 현재 시간과 가장 가까운 0.1초/착지 열 강조
+            function syncTableHighlight(tNow) {
+                const samples = state.activeData.samples;
+                if (!samples || !samples.length) return;
+
+                let bestIdx = 0;
+                let bestDiff = Infinity;
+                for (let i = 0; i < samples.length; i++) {
+                    const diff = Math.abs(samples[i].t - tNow);
+                    if (diff < bestDiff) {
+                        bestDiff = diff;
+                        bestIdx = i;
+                    }
+                }
+                const highlightIdx = bestDiff <= 0.045 ? bestIdx : -1;
+                if (state.tableHighlightTime === highlightIdx) return;
+                state.tableHighlightTime = highlightIdx;
+
+                el.dataTable.querySelectorAll('.col-active').forEach((n) => n.classList.remove('col-active'));
+                if (highlightIdx >= 0) {
+                    el.dataTable.querySelectorAll(`[data-idx="${highlightIdx}"]`).forEach((n) => n.classList.add('col-active'));
+                }
+            }
+
+            // TSV/CSV 텍스트 생성
+            function buildDelimitedText(sep) {
+                const samples = state.activeData.samples;
+                const lines = [];
+                lines.push(['시간 (s)', ...samples.map((s) => fmt(s.t))].join(sep));
+                lines.push(['수평 위치 x (m)', ...samples.map((s) => fmt(s.x))].join(sep));
+                lines.push(['수평 속력 vx (m/s)', ...samples.map((s) => fmt(s.vx))].join(sep));
+                lines.push(['연직 위치 y (m)', ...samples.map((s) => fmt(s.y))].join(sep));
+                lines.push(['연직 속도 vy (m/s)', ...samples.map((s) => fmt(s.vy))].join(sep));
+                lines.push(['운동 에너지 Ek (J)', ...samples.map((s) => fmt(s.ke))].join(sep));
+                lines.push(['위치 에너지 Ep (J)', ...samples.map((s) => fmt(s.pe))].join(sep));
+                lines.push(['역학적 에너지 E (J)', ...samples.map((s) => fmt(s.me))].join(sep));
+                if (state.hasAirDrag) {
+                    lines.push(['손실 에너지 Q (J)', ...samples.map((s) => fmt(s.loss))].join(sep));
+                }
+                return lines.join('\n');
+            }
+
+            // iFrame 환경을 고려한 document.execCommand('copy') 클립보드 복사
+            function copyTableToClipboard() {
+                try {
+                    const text = buildDelimitedText('\t');
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    ta.style.position = 'fixed';
+                    ta.style.top = '-9999px';
+                    document.body.appendChild(ta);
+                    ta.focus();
+                    ta.select();
+                    const ok = document.execCommand('copy');
+                    ta.remove();
+                    if (ok) showToast('표 데이터를 복사했습니다! 엑셀이나 시트에 붙여넣기 하세요.', 'success');
+                    else showToast('복사에 실패했습니다. CSV 저장을 이용해 주세요.', 'warning');
+                } catch (err) {
+                    showToast('클립보드 접근 중 오류가 발생했습니다.', 'warning');
+                }
+            }
+
+            function downloadCsvFile() {
+                try {
+                    const csv = '\uFEFF' + buildDelimitedText(','); // UTF-8 BOM (엑셀 한글 깨짐 방지)
+                    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    const modeTag = state.hasAirDrag ? `drag_${state.dragK}` : 'vacuum';
+                    a.download = `projectile_v${state.v0}_a${state.angleDeg}_m${state.mass}_${modeTag}.csv`;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    URL.revokeObjectURL(url);
+                    showToast('CSV 파일이 저장되었습니다.', 'success');
+                } catch (err) {
+                    showToast('파일 저장 중 오류가 발생했습니다.', 'warning');
+                }
+            }
+
+            // =========================================================================
+            // 8. 재생 제어 루프 (Play / Pause / Frame Step / Drag)
+            // =========================================================================
+            function startPlayback() {
+                if (state.isPlaying) return;
+                // 끝까지 도달한 상태에서 누르면 처음부터 다시 재생
+                if (state.currentTime >= state.activeData.tLand - 0.002) {
+                    state.currentTime = 0;
+                }
+                state.isPlaying = true;
+                state.lastRafTimestamp = performance.now();
+                updatePlaybackButtonUI();
+                state.rafId = requestAnimationFrame(animationLoop);
+            }
+
+            function pausePlayback() {
+                state.isPlaying = false;
+                if (state.rafId !== null) {
+                    cancelAnimationFrame(state.rafId);
+                    state.rafId = null;
+                }
+                updatePlaybackButtonUI();
+            }
+
+            function animationLoop(now) {
+                if (!state.isPlaying) return;
+                const dtReal = Math.min(0.08, (now - state.lastRafTimestamp) / 1000);
+                state.lastRafTimestamp = now;
+
+                state.currentTime += dtReal * state.playbackSpeed;
+                if (state.currentTime >= state.activeData.tLand) {
+                    state.currentTime = state.activeData.tLand;
+                    renderFrame();
+                    pausePlayback();
+                    return;
+                }
+
+                renderFrame();
+                state.rafId = requestAnimationFrame(animationLoop);
+            }
+
+            function updatePlaybackButtonUI() {
+                if (state.isPlaying) {
+                    el.iconPlay.classList.add('hidden');
+                    el.iconPause.classList.remove('hidden');
+                    el.btnPlayLabel.textContent = '일시정지';
+                    el.btnPlayPause.classList.replace('bg-blue-600', 'bg-slate-800');
+                    el.btnPlayPause.classList.replace('hover:bg-blue-700', 'hover:bg-slate-900');
+
+                    el.recText.textContent = 'REC 분석중';
+                    el.recDot.className = 'w-2 h-2 rounded-full bg-red-500 rec-dot';
+                    el.recBadge.classList.add('text-red-600', 'border-red-200', 'bg-red-50');
+                } else {
+                    el.iconPlay.classList.remove('hidden');
+                    el.iconPause.classList.add('hidden');
+                    const isEnded = state.activeData && state.currentTime >= state.activeData.tLand - 0.002;
+                    el.btnPlayLabel.textContent = isEnded ? '다시 재생' : (state.currentTime > 0 ? '계속 재생' : '발사 / 재생');
+                    el.btnPlayPause.classList.replace('bg-slate-800', 'bg-blue-600');
+                    el.btnPlayPause.classList.replace('hover:bg-slate-900', 'hover:bg-blue-700');
+
+                    el.recText.textContent = isEnded ? '분석 완료' : 'PAUSED';
+                    el.recDot.className = isEnded ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-slate-400';
+                    el.recBadge.classList.remove('text-red-600', 'border-red-200', 'bg-red-50');
+                }
+            }
+
+            // 0.1초 프레임 단위 이전/다음 이동
+            function stepFrame(direction) {
+                pausePlayback();
+                const samples = state.activeData.samples;
+                if (!samples.length) return;
+
+                if (direction > 0) {
+                    const next = samples.find((s) => s.t > state.currentTime + 0.005);
+                    state.currentTime = next ? next.t : state.activeData.tLand;
+                } else {
+                    for (let i = samples.length - 1; i >= 0; i--) {
+                        if (samples[i].t < state.currentTime - 0.005) {
+                            state.currentTime = samples[i].t;
+                            break;
+                        }
+                        if (i === 0) state.currentTime = 0;
+                    }
+                }
+                renderFrame();
+            }
+
+            // =========================================================================
+            // 9. 이벤트 바인딩 및 초기화
+            // =========================================================================
+            function bindSliderAndInput(slider, input, stateKey, min, max, isInt = false) {
+                const applyVal = (raw) => {
+                    let v = parseFloat(raw);
+                    if (isNaN(v)) return;
+                    v = clamp(v, min, max);
+                    if (isInt) v = Math.round(v);
+                    state[stateKey] = v;
+                    slider.value = v;
+                    input.value = v;
+                    recomputeSimulation(true);
+                };
+                slider.addEventListener('input', (e) => applyVal(e.target.value));
+                input.addEventListener('input', (e) => {
+                    const v = parseFloat(e.target.value);
+                    if (!isNaN(v) && v >= min && v <= max) {
+                        state[stateKey] = isInt ? Math.round(v) : v;
+                        slider.value = state[stateKey];
+                        recomputeSimulation(true);
+                    }
+                });
+                input.addEventListener('change', (e) => applyVal(e.target.value));
+            }
+
+            function bindEvents() {
+                bindSliderAndInput(el.velocitySlider, el.velocityInput, 'v0', 1, 20, false);
+                bindSliderAndInput(el.angleSlider, el.angleInput, 'angleDeg', 10, 85, true);
+                bindSliderAndInput(el.massSlider, el.massInput, 'mass', 0.1, 5, false);
+
+                // 프리셋 버튼
+                document.getElementById('btnPresetStandard').addEventListener('click', () => {
+                    state.v0 = 7; state.angleDeg = 60; state.mass = 0.2;
+                    el.velocitySlider.value = el.velocityInput.value = 7;
+                    el.angleSlider.value = el.angleInput.value = 60;
+                    el.massSlider.value = el.massInput.value = 0.2;
+                    recomputeSimulation(true);
+                    showToast('교과서 기본 조건(7 m/s, 60°, 0.2 kg)으로 설정했습니다.');
+                });
+
+                document.getElementById('btnPresetHighArc').addEventListener('click', () => {
+                    state.v0 = 12; state.angleDeg = 45; state.mass = 0.2;
+                    el.velocitySlider.value = el.velocityInput.value = 12;
+                    el.angleSlider.value = el.angleInput.value = 45;
+                    el.massSlider.value = el.massInput.value = 0.2;
+                    recomputeSimulation(true);
+                    showToast('고속 장거리 조건(12 m/s, 45°, 0.2 kg)으로 설정했습니다.');
+                });
+
+                // 공기 저항 스위치
+                el.airResistanceToggle.addEventListener('change', (e) => {
+                    state.hasAirDrag = e.target.checked;
+                    recomputeSimulation(false);
+                    showToast(state.hasAirDrag ? '공기 저항을 적용했습니다. 역학적 에너지 감소를 확인해 보세요.' : '공기 저항을 무시합니다. 역학적 에너지가 보존됩니다.');
+                });
+
+                // 공기 저항 세기 버튼
+                document.querySelectorAll('.drag-btn').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        state.dragK = parseFloat(btn.getAttribute('data-k'));
+                        document.querySelectorAll('.drag-btn').forEach((b) => {
+                            b.className = 'drag-btn px-2.5 py-1 text-xs font-semibold rounded-lg text-amber-800 hover:bg-amber-100 transition';
+                        });
+                        btn.className = 'drag-btn px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-500 text-white shadow-sm transition';
+                        recomputeSimulation(false);
+                    });
+                });
+
+                // 시각 옵션 체크박스
+                el.optStrobe.addEventListener('change', (e) => { state.showStrobe = e.target.checked; renderFrame(); });
+                el.optVectors.addEventListener('change', (e) => { state.showVectors = e.target.checked; renderFrame(); });
+                el.optCompare.addEventListener('change', (e) => { state.showCompare = e.target.checked; renderFrame(); });
+
+                // 재생 컨트롤
+                el.btnPlayPause.addEventListener('click', () => {
+                    if (state.isPlaying) pausePlayback();
+                    else startPlayback();
+                });
+                el.btnReset.addEventListener('click', () => {
+                    pausePlayback();
+                    state.currentTime = 0;
+                    renderFrame();
+                });
+                el.btnPrevFrame.addEventListener('click', () => stepFrame(-1));
+                el.btnNextFrame.addEventListener('click', () => stepFrame(1));
+
+                // 재생 속도 선택
+                document.querySelectorAll('.speed-btn').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        state.playbackSpeed = parseFloat(btn.getAttribute('data-speed'));
+                        document.querySelectorAll('.speed-btn').forEach((b) => {
+                            b.className = 'speed-btn px-2 py-1 text-xs font-mono-num font-bold rounded-lg text-slate-600 hover:bg-white transition';
+                        });
+                        btn.className = 'speed-btn px-2 py-1 text-xs font-mono-num font-bold rounded-lg bg-white text-blue-700 shadow-sm transition';
+                    });
+                });
+
+                // 타임라인 스크러버
+                el.timeScrubber.addEventListener('input', (e) => {
+                    pausePlayback();
+                    state.currentTime = clamp(parseFloat(e.target.value), 0, state.activeData.tLand);
+                    renderFrame();
+                });
+
+                // 캔버스 위 직접 터치/마우스 드래그 스크러빙
+                const handleCanvasScrub = (clientX) => {
+                    const rect = simCanvas.getBoundingClientRect();
+                    const px = clientX - rect.left;
+                    const wx = pxToWorldX(px);
+                    state.currentTime = getTimeAtWorldX(state.activeData, wx);
+                    renderFrame();
+                };
+
+                simCanvas.addEventListener('pointerdown', (e) => {
+                    pausePlayback();
+                    state.isDraggingCanvas = true;
+                    simCanvas.setPointerCapture(e.pointerId);
+                    handleCanvasScrub(e.clientX);
+                });
+                simCanvas.addEventListener('pointermove', (e) => {
+                    if (!state.isDraggingCanvas) return;
+                    handleCanvasScrub(e.clientX);
+                });
+                const endDrag = (e) => {
+                    if (!state.isDraggingCanvas) return;
+                    state.isDraggingCanvas = false;
+                    try { simCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
+                };
+                simCanvas.addEventListener('pointerup', endDrag);
+                simCanvas.addEventListener('pointercancel', endDrag);
+
+                // 그래프 탭 전환
+                el.tabCombined.addEventListener('click', () => switchChartMode('combined'));
+                el.tabSeparate.addEventListener('click', () => switchChartMode('separate'));
+
+                // 데이터 내보내기
+                document.getElementById('btnCopyTable').addEventListener('click', copyTableToClipboard);
+                document.getElementById('btnDownloadCsv').addEventListener('click', downloadCsvFile);
+
+                // 결론 예시 토글
+                document.getElementById('btnToggleAnswer').addEventListener('click', () => {
+                    const box = document.getElementById('sampleConclusionBox');
+                    const btn = document.getElementById('btnToggleAnswer');
+                    const isHidden = box.classList.contains('hidden');
+                    box.classList.toggle('hidden');
+                    btn.textContent = isHidden ? '예시 결론 숨기기' : '예시 결론 보기';
+                });
+
+                // 학생 결론 입력 자동 저장 (로컬스토리지 예외 안전 처리)
+                el.studentConclusion.addEventListener('input', () => {
+                    try { localStorage.setItem('projectile_student_conclusion', el.studentConclusion.value); } catch (_) {}
+                });
+
+                // 키보드 단축키 (입력 중일 때는 무시)
+                window.addEventListener('keydown', (e) => {
+                    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+                    if (e.code === 'Space') {
+                        e.preventDefault();
+                        if (state.isPlaying) pausePlayback();
+                        else startPlayback();
+                    } else if (e.code === 'ArrowRight') {
+                        e.preventDefault();
+                        stepFrame(1);
+                    } else if (e.code === 'ArrowLeft') {
+                        e.preventDefault();
+                        stepFrame(-1);
+                    }
+                });
+
+                // 화면 리사이즈 대응
+                window.addEventListener('resize', () => {
+                    resizeCanvas();
+                    if (combinedChart) combinedChart.resize();
+                    if (keChart) keChart.resize();
+                    if (peChart) peChart.resize();
+                    if (meChart) meChart.resize();
+                });
+            }
+
+            function switchChartMode(mode) {
+                state.chartMode = mode;
+                if (mode === 'combined') {
+                    el.viewCombined.classList.remove('hidden');
+                    el.viewSeparate.classList.add('hidden');
+                    el.tabCombined.className = 'px-3 py-1.5 text-xs font-bold rounded-lg bg-white text-slate-900 shadow-sm transition';
+                    el.tabSeparate.className = 'px-3 py-1.5 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 transition';
+                    setTimeout(() => { if (combinedChart) { combinedChart.resize(); combinedChart.draw(); } }, 0);
+                } else {
+                    el.viewCombined.classList.add('hidden');
+                    el.viewSeparate.classList.remove('hidden');
+                    el.tabCombined.className = 'px-3 py-1.5 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 transition';
+                    el.tabSeparate.className = 'px-3 py-1.5 text-xs font-bold rounded-lg bg-white text-slate-900 shadow-sm transition';
+                    setTimeout(() => {
+                        [keChart, peChart, meChart].forEach((c) => { if (c) { c.resize(); c.draw(); } });
+                    }, 0);
+                }
+            }
+
+            // 앱 시작점
+            function initApp() {
+                try {
+                    simCanvas = document.getElementById('simCanvas');
+                    simCtx = simCanvas.getContext('2d');
+
+                    // 자주 접근하는 DOM 캐싱
+                    const ids = [
+                        'velocityInput', 'velocitySlider', 'angleInput', 'angleSlider', 'massInput', 'massSlider',
+                        'airResistanceToggle', 'airResistanceStatus', 'dragStrengthGroup', 'optStrobe', 'optVectors', 'optCompare', 'optCompareWrap',
+                        'initialEnergyBadge', 'simEnvLabel', 'summaryMaxH', 'summaryRange', 'summaryFlightT',
+                        'recBadge', 'recDot', 'recText',
+                        'hudT', 'hudX', 'hudY', 'hudVx', 'hudVy', 'hudEk', 'hudEp', 'hudMe', 'hudLoss', 'hudLossWrap',
+                        'barEk', 'barEp', 'barLoss',
+                        'timeScrubber', 'scrubberTicks', 'scrubberMaxLabel',
+                        'btnPlayPause', 'btnPlayLabel', 'iconPlay', 'iconPause', 'btnReset', 'btnPrevFrame', 'btnNextFrame',
+                        'tabCombined', 'tabSeparate', 'viewCombined', 'viewSeparate', 'legendInitialE', 'graphInsightText',
+                        'dataTable', 'sampleConclusionText', 'studentConclusion'
+                    ];
+                    ids.forEach((id) => { el[id] = document.getElementById(id); });
+
+                    // 이전 작성 결론 복원 (가능한 환경에서만)
+                    try {
+                        const saved = localStorage.getItem('projectile_student_conclusion');
+                        if (saved) el.studentConclusion.value = saved;
+                    } catch (_) {}
+
+                    initCharts();
+                    bindEvents();
+                    recomputeSimulation(true);
+                    resizeCanvas();
+                } catch (err) {
+                    console.error('초기화 오류:', err);
+                    showToast('시뮬레이션 초기화 중 오류가 발생했습니다. 페이지를 새로고침해 주세요.', 'warning');
+                }
+            }
+
+            // 모든 리소스 로드 후 초기화 실행
+            window.onload = initApp;
+        })();
+    </script>
+</body>
+</html>
